@@ -434,17 +434,11 @@ export default async function HomePage({
                       "linear-gradient(90deg, #E3001B, #ff4d4d, #E3001B)",
                   }}
                 />
-                <Image
+                <img
                   src={vevoSec?.mediaUrl || "/ref/vevo-logo.png"}
                   alt="VEVO Logo"
-                  width={140}
-                  height={36}
                   loading="lazy"
-                  unoptimized={Boolean(
-                    vevoSec?.mediaUrl &&
-                      (vevoSec.mediaUrl.startsWith("http") ||
-                        vevoSec.mediaUrl.endsWith(".svg"))
-                  )}
+                  decoding="async"
                   className="h-[36px] w-auto mx-auto mb-6 brightness-0 invert"
                 />
                 <h3 className="text-[1.8rem] font-extrabold text-white mb-2 leading-[1.2]">
