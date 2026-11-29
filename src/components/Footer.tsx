@@ -162,7 +162,7 @@ export function Footer({
             }}
             className="w-auto object-contain opacity-95 mx-auto md:mx-0"
           />
-          <p className="text-[#71717a] mt-5 leading-[1.6] max-w-[340px] text-[0.95rem] mx-auto md:mx-0">
+          <p className="text-[#A1A1AA] mt-5 leading-[1.65] max-w-[340px] text-[15px] mx-auto md:mx-0">
             {tagline}
           </p>
 
@@ -179,7 +179,7 @@ export function Footer({
                   rel="noopener noreferrer"
                   aria-label={s.label}
                   title={s.label}
-                  className={`w-10 h-10 rounded-full bg-white/[0.06] border border-white/10 ${s.hoverClass} hover:-translate-y-0.5 flex items-center justify-center transition-all`}
+                  className={`w-10 h-10 rounded-full bg-white/[0.06] border border-[#2A2A2E] ${s.hoverClass} hover:scale-110 hover:-translate-y-0.5 flex items-center justify-center transition-all duration-300`}
                 >
                   {s.icon}
                 </a>
@@ -192,14 +192,14 @@ export function Footer({
           <div className="text-[1.1rem] text-white mb-[25px] font-bold">
             Quick Links
           </div>
-          <div className="flex flex-col gap-3 text-[0.9rem] text-[#71717a]">
+          <div className="flex flex-col gap-3 text-[15px] text-[#A1A1AA]">
             {links.map((item) => (
               <Link
                 key={`${item.href}-${item.label}`}
                 href={item.href}
                 target={item.openNewTab ? "_blank" : undefined}
                 rel={item.openNewTab ? "noopener noreferrer" : undefined}
-                className="hover:text-[#3b82f6] md:hover:pl-2 transition-all"
+                className="hover:text-[#F5B70A] hover:translate-x-1 transition-all duration-200 inline-block w-fit mx-auto md:mx-0"
               >
                 {item.label}
               </Link>
@@ -211,13 +211,13 @@ export function Footer({
           <div className="text-[1.1rem] text-white mb-[25px] font-bold">
             Contact Us
           </div>
-          <div className="space-y-3 text-[0.9rem] text-[#71717a]">
+          <div className="space-y-3 text-[15px] text-[#A1A1AA]">
             {address && (
               <a
                 href={`https://maps.google.com/?q=${mapQuery}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center md:justify-start gap-2 hover:text-[#3b82f6] transition-colors"
+                className="flex items-center justify-center md:justify-start gap-2 hover:text-[#F5B70A] transition-colors"
               >
                 <MapPin className="w-4 h-4 text-[#ef4444] shrink-0" />
                 <span>{address}</span>
@@ -226,7 +226,7 @@ export function Footer({
             {email && (
               <a
                 href={`mailto:${email}`}
-                className="flex items-center justify-center md:justify-start gap-2 hover:text-[#3b82f6] transition-colors"
+                className="flex items-center justify-center md:justify-start gap-2 hover:text-[#F5B70A] transition-colors"
               >
                 <Mail className="w-4 h-4 text-white shrink-0" />
                 <span>{email}</span>
@@ -235,17 +235,17 @@ export function Footer({
             {phone && (
               <a
                 href={`tel:${phone.replace(/[^+\d]/g, "")}`}
-                className="flex items-center justify-center md:justify-start gap-2 hover:text-[#3b82f6] transition-colors"
+                className="flex items-center justify-center md:justify-start gap-2 hover:text-[#F5B70A] transition-colors"
               >
                 <Phone className="w-4 h-4 text-[#25D366] shrink-0" />
                 <span>{phone}</span>
               </a>
             )}
-            <div className="pt-2 flex flex-col gap-1.5 text-xs">
-              <Link href="/help" className="hover:text-[#3b82f6]">
+            <div className="pt-2 flex flex-col gap-1.5 text-[14px]">
+              <Link href="/help" className="hover:text-[#F5B70A] hover:translate-x-1 transition-all w-fit mx-auto md:mx-0">
                 Help &amp; Support
               </Link>
-              <Link href="/careers" className="hover:text-[#3b82f6]">
+              <Link href="/careers" className="hover:text-[#F5B70A] hover:translate-x-1 transition-all w-fit mx-auto md:mx-0">
                 Careers
               </Link>
             </div>
@@ -254,7 +254,7 @@ export function Footer({
       </div>
 
       <div
-        className="text-center mt-[50px] pt-[25px] border-t border-white/5 text-[#71717a] text-[0.85rem]"
+        className="text-center mt-[50px] pt-[25px] border-t border-white/10 text-[#A1A1AA] text-[14px]"
         data-testid="footer-copyright"
       >
         {copyrightText}

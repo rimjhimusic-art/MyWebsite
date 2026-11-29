@@ -56,6 +56,8 @@ function formatMsgTime(iso: string): string {
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
+  const [showHelpTooltip, setShowHelpTooltip] = useState(false);
+  const [nudgeBounce, setNudgeBounce] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState(false);
@@ -91,6 +93,19 @@ export function ChatWidget() {
   useEffect(() => {
     if (open) scrollToBottom();
   }, [messages, loading, open, scrollToBottom]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+    const t = setTimeout(() => {
+      if (!open) {
+        setNudgeBounce(true);
+        setShowHelpTooltip(true);
+      }
+    }, 5000);
+    return () => clearTimeout(t);
+  }, [open]);
 
   const mergeIncomingMessages = useCallback((incoming: PublicChatMessage[]) => {
     if (!incoming.length) return;
@@ -454,15 +469,37 @@ export function ChatWidget() {
 
   return (
     <>
+      {showHelpTooltip && !open && (
+        <div
+          data-testid="chat-need-help-tooltip"
+          className="fixed bottom-22 right-5 z-50 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1C1C20] border border-[#F5B70A]/45 text-white text-[13px] font-medium shadow-xl"
+        >
+          <span>Need help?</span>
+          <button
+            type="button"
+            onClick={() => setShowHelpTooltip(false)}
+            aria-label="Dismiss chat hint"
+            className="text-[#A1A1AA] hover:text-white cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#3b82f6] hover:bg-[#2563eb] text-white shadow-2xl shadow-blue-500/40 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer"
+        onClick={() => {
+          setShowHelpTooltip(false);
+          setOpen((prev) => !prev);
+        }}
+        className={`fixed bottom-5 right-5 z-50 w-14 h-14 rounded-full bg-[#F5B70A] hover:bg-[#D99A00] text-[#0A0A0B] shadow-2xl shadow-[#F5B70A]/30 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer ${
+          nudgeBounce && !open ? "goldex-chat-bounce" : ""
+        }`}
         aria-label="Toggle Goldex Support Assistant"
       >
         {open ? <X className="w-6 h-6" /> : <Bot className="w-7 h-7" />}
         {!open && escalatedToHuman && (
-          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0f0f0f]" />
+          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0A0A0B]" />
         )}
       </button>
 
@@ -629,7 +666,7 @@ export function ChatWidget() {
                     {m.content}
                   </div>
 
-                  <div className="flex items-center gap-2 mt-1 px-1 text-[10px] text-[#71717a]">
+                  <div className="flex items-center gap-2 mt-1 px-1 text-[13px] text-[#A1A1AA]">
                     <span>{formatMsgTime(m.createdAt)}</span>
                     {m.pending && <span>Sending...</span>}
                     {m.failed && (
@@ -638,9 +675,9 @@ export function ChatWidget() {
                         onClick={() => sendMessage(undefined, { retryMsg: m })}
                         className="inline-flex items-center gap-1 text-red-400 hover:text-red-300 font-semibold cursor-pointer"
                       >
-                        <AlertCircle className="w-3 h-3" />
+                        <AlertCircle className="w-3.5 h-3.5" />
                         <span>Failed &bull; Retry</span>
-                        <RefreshCw className="w-2.5 h-2.5" />
+                        <RefreshCw className="w-3 h-3" />
                       </button>
                     )}
                   </div>
@@ -720,9 +757,9 @@ export function ChatWidget() {
               <Send className="w-4 h-4" />
             </button>
           </div>
-          <div className="flex items-center justify-between text-[10px] text-[#71717a] px-1">
-            <span>Conversations are saved privately in your browser session.</span>
-            <Link href="/privacy" className="underline hover:text-[#b0b0b8]">
+          <div className="flex items-center justify-between text-[13px] text-[#A1A1AA] px-1">
+            <span>Saved privately in session.</span>
+            <Link href="/privacy" className="underline hover:text-white">
               Privacy
             </Link>
           </div>

@@ -2,7 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    unoptimized: true,
+    formats: ["image/avif", "image/webp"],
+    dangerouslyAllowSVG: true,
+    localPatterns: [
+      { pathname: "/ref/**" },
+      { pathname: "/api/files/**" },
+    ],
   },
   async redirects() {
     return [

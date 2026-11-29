@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ASSAM_SVG_PATH } from "@/lib/assam-map-path";
 import { AnimatedStatBubbles } from "@/components/HomeInteractive";
 
@@ -12,7 +13,17 @@ const NEPAL_SVG_PATH =
 const BANGLADESH_SVG_PATH =
   "M28 9 L44 12 L58 20 L63 40 L84 53 L114 61 L148 64 L173 71 L179 86 L165 103 L146 108 L136 122 L144 148 L158 153 L172 152 L183 173 L184 202 L175 225 L170 242 L162 238 L158 212 L152 192 L139 175 L125 182 L114 198 L98 197 L84 192 L69 194 L55 190 L47 170 L42 146 L31 124 L19 109 L11 94 L24 76 L31 54 L19 31 Z";
 
+const SIGNAL_ARCS = [
+  { id: "arc-delhi", d: "M 830 360 Q 615 210 410 290", delay: "0s" },
+  { id: "arc-patna", d: "M 830 360 Q 715 320 590 400", delay: "0.35s" },
+  { id: "arc-kolkata", d: "M 830 360 Q 795 445 700 510", delay: "0.7s" },
+  { id: "arc-mumbai", d: "M 830 360 Q 540 420 300 600", delay: "1.05s" },
+  { id: "arc-bengaluru", d: "M 830 360 Q 670 610 430 800", delay: "1.4s" },
+];
+
 export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
+  const prefersReduced = useReducedMotion();
+
   return (
     <div
       className="flex-1 w-full flex flex-col sm:flex-row items-center justify-center gap-6 lg:gap-7"
@@ -79,13 +90,40 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
               fill="url(#goldex-assam-gamusa-pattern)"
             />
           </g>
-          <path
+          <motion.path
             d={ASSAM_SVG_PATH}
             fill="none"
             stroke="#b91c1c"
-            strokeWidth="2"
+            strokeWidth="2.2"
             strokeLinejoin="round"
+            initial={prefersReduced ? false : { pathLength: 0.15, opacity: 0.5 }}
+            whileInView={{ pathLength: 1, opacity: 1 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1] }}
           />
+
+          {/* Animated gold signal arcs radiating from Assam HQ across India */}
+          <g data-testid="india-signal-arcs">
+            {SIGNAL_ARCS.map((arc) => (
+              <React.Fragment key={arc.id}>
+                <path
+                  d={arc.d}
+                  fill="none"
+                  stroke="rgba(245,183,10,0.22)"
+                  strokeWidth="1.6"
+                />
+                <path
+                  d={arc.d}
+                  fill="none"
+                  stroke="#F5B70A"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  className="goldex-signal-arc"
+                  style={{ animationDelay: arc.delay }}
+                />
+              </React.Fragment>
+            ))}
+          </g>
         </svg>
 
         {/* Existing 6 Blue Location Pointers on India Map */}
@@ -119,7 +157,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
         <AnimatedStatBubbles />
       </div>
 
-      {/* NEPAL & BANGLADESH COMPANION GREEN COUNTRY MAPS WITH BLUE POINTERS */}
+      {/* NEPAL & BANGLADESH COMPANION GREEN COUNTRY MAPS WITH GOLD PULSE POINTERS */}
       <div
         className="w-full sm:w-[190px] lg:w-[200px] shrink-0 grid grid-cols-2 sm:grid-cols-1 gap-4"
         data-testid="neighbor-maps-column"
@@ -127,9 +165,9 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
         {/* NEPAL MAP */}
         <div
           data-testid="nepal-map-panel"
-          className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 flex flex-col items-center justify-between shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+          className="rounded-2xl bg-[#141416] border border-[#2A2A2E] p-3.5 flex flex-col items-center justify-between shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
         >
-          <span className="text-[11px] font-extrabold uppercase tracking-[1.4px] text-emerald-400 mb-2">
+          <span className="text-[13px] font-extrabold uppercase tracking-[1.4px] text-emerald-400 mb-2">
             Nepal
           </span>
           <div className="relative w-full aspect-[26/15] flex items-center justify-center">
@@ -139,12 +177,16 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
               aria-label="Nepal Map"
               className="w-full h-full drop-shadow-[0_0_10px_rgba(34,197,94,0.22)]"
             >
-              <path
+              <motion.path
                 d={NEPAL_SVG_PATH}
                 fill="#16a34a"
                 stroke="#ffffff"
                 strokeWidth="2.4"
                 strokeLinejoin="round"
+                initial={prefersReduced ? false : { pathLength: 0.15, opacity: 0.7 }}
+                whileInView={{ pathLength: 1, opacity: 1 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
               />
             </svg>
             <div
@@ -153,7 +195,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
               data-testid="nepal-blue-pointer"
             >
               <div className="cm-dot" />
-              <span className="cm-label !text-[10px]">Kathmandu</span>
+              <span className="cm-label !text-[13px]">Kathmandu</span>
             </div>
           </div>
         </div>
@@ -161,9 +203,9 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
         {/* BANGLADESH MAP */}
         <div
           data-testid="bangladesh-map-panel"
-          className="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 flex flex-col items-center justify-between shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+          className="rounded-2xl bg-[#141416] border border-[#2A2A2E] p-3.5 flex flex-col items-center justify-between shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
         >
-          <span className="text-[11px] font-extrabold uppercase tracking-[1.4px] text-emerald-400 mb-2">
+          <span className="text-[13px] font-extrabold uppercase tracking-[1.4px] text-emerald-400 mb-2">
             Bangladesh
           </span>
           <div className="relative w-full max-w-[140px] aspect-[21/25] flex items-center justify-center">
@@ -173,12 +215,16 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
               aria-label="Bangladesh Map"
               className="w-full h-full drop-shadow-[0_0_10px_rgba(34,197,94,0.22)]"
             >
-              <path
+              <motion.path
                 d={BANGLADESH_SVG_PATH}
                 fill="#16a34a"
                 stroke="#ffffff"
                 strokeWidth="2.4"
                 strokeLinejoin="round"
+                initial={prefersReduced ? false : { pathLength: 0.15, opacity: 0.7 }}
+                whileInView={{ pathLength: 1, opacity: 1 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 1.2, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
               />
             </svg>
             <div
@@ -187,7 +233,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
               data-testid="bangladesh-blue-pointer"
             >
               <div className="cm-dot" />
-              <span className="cm-label !text-[10px]">Dhaka</span>
+              <span className="cm-label !text-[13px]">Dhaka</span>
             </div>
           </div>
         </div>

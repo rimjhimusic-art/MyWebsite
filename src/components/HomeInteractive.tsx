@@ -2,8 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { ChevronLeft, ChevronRight, Globe, Send, X } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Check, ChevronLeft, ChevronRight, Globe, Loader2, Send, X } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
+import { CountUpNumber, HeroParallaxWrap } from "@/components/HomeMotion";
 import {
   AppleMusicIcon,
   FacebookIcon,
@@ -29,48 +31,213 @@ export interface FeaturedArtistItem {
   otherSocialsJson?: string | null;
 }
 
-const DEFAULT_HERO_VIDEOS = [
-  "/ref/video/hero-studio-perform.mp4",
-  "/ref/video/hero-singer-mic.mp4",
-  "/ref/video/hero-guitar-studio.mp4",
+interface HeroClip {
+  video: string;
+  poster: string;
+}
+
+const DEFAULT_HERO_CLIPS: HeroClip[] = [
+  {
+    video: "/ref/video/hero-studio-perform.mp4",
+    poster: "/ref/video/hero-studio-perform.webp",
+  },
+  {
+    video: "/ref/video/hero-singer-mic.mp4",
+    poster: "/ref/video/hero-singer-mic.webp",
+  },
+  {
+    video: "/ref/video/hero-guitar-studio.mp4",
+    poster: "/ref/video/hero-guitar-studio.webp",
+  },
 ];
 
 export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) {
-  const videos =
-    videoUrl && videoUrl.trim() && !DEFAULT_HERO_VIDEOS.includes(videoUrl)
-      ? [videoUrl]
-      : DEFAULT_HERO_VIDEOS;
+  const customClip =
+    videoUrl &&
+    videoUrl.trim() &&
+    !DEFAULT_HERO_CLIPS.some((c) => c.video === videoUrl.trim());
+
+  const clips: HeroClip[] = customClip
+    ? [{ video: videoUrl.trim(), poster: "/ref/video/hero-studio-perform.webp" }]
+    : DEFAULT_HERO_CLIPS;
 
   const [activeIdx, setActiveIdx] = useState(0);
+  const [allowVideo, setAllowVideo] = useState(false);
 
   useEffect(() => {
-    if (videos.length <= 1) return;
+    if (typeof window === "undefined") return;
+    const evaluate = () => {
+      const desktop = window.matchMedia("(min-width: 768px)").matches;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      const saveData = Boolean(conn?.saveData);
+      setAllowVideo(desktop && !reducedMotion && !saveData);
+    };
+    evaluate();
+    const mqDesktop = window.matchMedia("(min-width: 768px)");
+    const mqMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    mqDesktop.addEventListener("change", evaluate);
+    mqMotion.addEventListener("change", evaluate);
+    return () => {
+      mqDesktop.removeEventListener("change", evaluate);
+      mqMotion.removeEventListener("change", evaluate);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (clips.length <= 1) return;
     const timer = setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % videos.length);
+      setActiveIdx((prev) => (prev + 1) % clips.length);
     }, 6500);
     return () => clearInterval(timer);
-  }, [videos.length]);
+  }, [clips.length]);
+
+  const activeClip = clips[activeIdx] || clips[0];
 
   return (
-    <div className="absolute inset-0 w-full h-full z-0 overflow-hidden bg-[#0f0f0f]">
-      {videos.map((src, idx) => (
+    <HeroParallaxWrap className="absolute inset-0 w-full h-full z-0 overflow-hidden bg-[#0A0A0B]">
+      {/* Real first-frame WebP posters with gentle Ken-Burns pan/zoom */}
+      {clips.map((clip, idx) => (
+        <img
+          key={clip.poster + idx}
+          src={clip.poster}
+          alt=""
+          aria-hidden="true"
+          fetchPriority={idx === 0 ? "high" : "low"}
+          loading={idx === 0 ? "eager" : "lazy"}
+          decoding="async"
+          className={`goldex-ken-burns absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${
+            idx === activeIdx ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            filter: "brightness(0.74) contrast(1.12) saturate(0.9)",
+          }}
+        />
+      ))}
+
+      {/* Only mount the single active video on desktop/unconstrained network */}
+      {allowVideo && activeClip && (
         <video
-          key={src}
-          src={src}
+          key={activeClip.video}
+          src={activeClip.video}
+          poster={activeClip.poster}
           autoPlay
           muted
           loop
           playsInline
-          preload="auto"
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${
-            idx === activeIdx ? "opacity-100" : "opacity-0"
-          }`}
+          preload="metadata"
+          className="absolute inset-0 w-full h-full object-cover"
           style={{
-            filter: "brightness(0.78) contrast(1.15) saturate(0.88)",
+            filter: "brightness(0.76) contrast(1.12) saturate(0.9)",
           }}
         />
-      ))}
-    </div>
+      )}
+    </HeroParallaxWrap>
+  );
+}
+
+function InteractiveArtistCard({
+  artist,
+  isCarousel,
+  onClick,
+  index,
+}: {
+  artist: FeaturedArtistItem;
+  isCarousel: boolean;
+  onClick: (e: React.MouseEvent<HTMLDivElement>, artist: FeaturedArtistItem) => void;
+  index: number;
+}) {
+  const prefersReduced = useReducedMotion();
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (prefersReduced) return;
+    if (typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = (e.clientX - rect.left) / rect.width;
+    const yPct = (e.clientY - rect.top) / rect.height;
+    const ry = (xPct - 0.5) * 14; // max +/- 7deg
+    const rx = (0.5 - yPct) * 14;
+    setTilt({ rx, ry, gx: xPct * 100, gy: yPct * 100, hovering: true });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
+  };
+
+  return (
+    <motion.div
+      onClick={(e) => onClick(e, artist)}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      data-testid="featured-artist-card"
+      initial={prefersReduced ? false : { opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.55, delay: (index % 4) * 0.08, ease: [0.22, 1, 0.36, 1] }}
+      style={
+        prefersReduced
+          ? undefined
+          : {
+              transform: tilt.hovering
+                ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-8px)`
+                : "perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)",
+              transition: tilt.hovering
+                ? "transform 120ms ease-out, border-color 250ms ease, box-shadow 250ms ease"
+                : "transform 420ms cubic-bezier(0.22,1,0.36,1), border-color 250ms ease, box-shadow 250ms ease",
+            }
+      }
+      className={`group relative h-[330px] rounded-[20px] bg-[#141416] border border-[#2A2A2E] overflow-hidden cursor-pointer text-left hover:border-[#F5B70A] hover:shadow-[0_22px_45px_rgba(245,183,10,0.18)] ${
+        isCarousel
+          ? "w-[78vw] max-w-[310px] sm:w-[320px] shrink-0 snap-center"
+          : "w-[80vw] max-w-[330px] md:w-full md:max-w-none shrink-0 snap-center"
+      }`}
+    >
+      <div className="w-full h-full absolute inset-0">
+        <img
+          src={artist.imageUrl || "/ref/abir.jpg"}
+          alt={artist.name}
+          loading="lazy"
+          decoding="async"
+          className="w-full h-full object-cover object-top transition-all duration-500 grayscale-[15%] group-hover:scale-110 group-hover:grayscale-0"
+        />
+        <div
+          className="absolute inset-0 w-full h-full"
+          style={{
+            background:
+              "linear-gradient(to top, #0A0A0B 10%, rgba(10,10,11,0.45) 58%, transparent)",
+          }}
+        />
+        {/* Moving radial glare */}
+        {!prefersReduced && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+            style={{
+              opacity: tilt.hovering ? 1 : 0,
+              background: `radial-gradient(280px circle at ${tilt.gx}% ${tilt.gy}%, rgba(245,183,10,0.22), transparent 65%)`,
+            }}
+          />
+        )}
+      </div>
+      <div className="absolute bottom-5 left-5 right-5 z-[2]">
+        <div className="text-[1.35rem] font-bold text-white mb-1 flex items-center gap-1.5">
+          <span className="truncate">{artist.name}</span>
+          {artist.verified && (
+            <motion.span
+              className="inline-flex shrink-0"
+              whileHover={prefersReduced ? undefined : { scale: 1.25, rotate: [0, -8, 8, 0] }}
+              transition={{ duration: 0.3 }}
+            >
+              <VerifiedBadgeIcon className="w-[18px] h-[18px]" />
+            </motion.span>
+          )}
+        </div>
+        <div className="text-[13px] font-medium text-[#A1A1AA] uppercase tracking-[1px]">
+          {artist.roleBadge || "Independent Artist"}
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -83,7 +250,9 @@ export function FeaturedArtistsSection({
 }) {
   const [selected, setSelected] = useState<FeaturedArtistItem | null>(null);
   const [paused, setPaused] = useState(false);
+  const [mobileIdx, setMobileIdx] = useState(0);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const mobileSnapRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   const isCarousel = artists.length > 3;
@@ -96,10 +265,10 @@ export function FeaturedArtistsSection({
     const y = e.clientY / window.innerHeight;
     try {
       confetti({
-        particleCount: 140,
-        spread: 95,
+        particleCount: 120,
+        spread: 90,
         origin: { x, y },
-        colors: ["#3b82f6", "#22c55e", "#ffffff", "#E3001B"],
+        colors: ["#F5B70A", "#FDE68A", "#ffffff", "#D99A00"],
         disableForReducedMotion: true,
       });
     } catch {
@@ -114,39 +283,14 @@ export function FeaturedArtistsSection({
     trackRef.current.scrollBy({ left: step, behavior: "smooth" });
   };
 
-  const renderCard = (artist: FeaturedArtistItem, keySuffix = "") => (
-    <div
+  const renderCard = (artist: FeaturedArtistItem, idx: number, keySuffix = "") => (
+    <InteractiveArtistCard
       key={`${artist.id}${keySuffix}`}
-      onClick={(e) => handleCardClick(e, artist)}
-      data-testid="featured-artist-card"
-      className={`group relative h-[320px] rounded-[20px] bg-[#18181b] border border-[#2a2a2a] overflow-hidden cursor-pointer text-left transition-all duration-400 hover:-translate-y-2.5 hover:border-[#3b82f6] hover:shadow-[0_20px_40px_rgba(59,130,246,0.15)] ${
-        isCarousel ? "w-[290px] sm:w-[340px] shrink-0" : "w-full"
-      }`}
-    >
-      <div className="w-full h-full absolute inset-0">
-        <img
-          src={artist.imageUrl || "/ref/abir.jpg"}
-          alt={artist.name}
-          className="w-full h-full object-cover object-top transition-all duration-500 grayscale-[20%] group-hover:scale-110 group-hover:grayscale-0"
-        />
-        <div
-          className="absolute inset-0 w-full h-full"
-          style={{
-            background:
-              "linear-gradient(to top, #18181b 10%, rgba(0,0,0,0.45) 60%, transparent)",
-          }}
-        />
-      </div>
-      <div className="absolute bottom-5 left-5 z-[2]">
-        <div className="text-[1.4rem] font-bold text-white mb-1 flex items-center gap-1.5">
-          <span>{artist.name}</span>
-          {artist.verified && <VerifiedBadgeIcon className="w-[18px] h-[18px] shrink-0" />}
-        </div>
-        <div className="text-[0.75rem] text-[#b0b0b8] uppercase tracking-[1px]">
-          {artist.roleBadge || "Independent Artist"}
-        </div>
-      </div>
-    </div>
+      artist={artist}
+      isCarousel={isCarousel}
+      onClick={handleCardClick}
+      index={idx}
+    />
   );
 
   const configuredSocials = selected
@@ -219,10 +363,19 @@ export function FeaturedArtistsSection({
       })()
     : [];
 
+  const handleMobileSnapScroll = () => {
+    const el = mobileSnapRef.current;
+    if (!el || artists.length === 0) return;
+    const cardWidth = el.scrollWidth / artists.length;
+    if (cardWidth <= 0) return;
+    const idx = Math.round(el.scrollLeft / cardWidth);
+    setMobileIdx(Math.max(0, Math.min(artists.length - 1, idx)));
+  };
+
   return (
     <>
-      <div className="w-full max-w-[1100px] z-[3] relative mx-auto">
-        <span className="text-[0.8rem] font-bold text-[#3b82f6] uppercase tracking-[2px] mb-5 block text-center">
+      <div className="w-full max-w-[1120px] z-[3] relative mx-auto">
+        <span className="text-[13px] font-bold text-[#F5B70A] uppercase tracking-[2px] mb-5 block text-center">
           {sectionLabel}
         </span>
 
@@ -248,7 +401,7 @@ export function FeaturedArtistsSection({
               type="button"
               onClick={() => scrollCarousel(-1)}
               aria-label="Previous featured artists"
-              className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/75 border border-white/20 text-white items-center justify-center hover:bg-[#3b82f6] hover:border-[#3b82f6] transition-all cursor-pointer shadow-lg"
+              className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/75 border border-white/20 text-white items-center justify-center hover:bg-[#F5B70A] hover:text-[#0A0A0B] hover:border-[#F5B70A] transition-all cursor-pointer shadow-lg"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -256,14 +409,14 @@ export function FeaturedArtistsSection({
               type="button"
               onClick={() => scrollCarousel(1)}
               aria-label="Next featured artists"
-              className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/75 border border-white/20 text-white items-center justify-center hover:bg-[#3b82f6] hover:border-[#3b82f6] transition-all cursor-pointer shadow-lg"
+              className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/75 border border-white/20 text-white items-center justify-center hover:bg-[#F5B70A] hover:text-[#0A0A0B] hover:border-[#F5B70A] transition-all cursor-pointer shadow-lg"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
 
             <div
               ref={trackRef}
-              className="overflow-x-auto no-scrollbar rounded-[20px]"
+              className="overflow-x-auto no-scrollbar rounded-[20px] snap-x snap-mandatory"
               data-testid="featured-artist-carousel"
             >
               <div
@@ -271,22 +424,52 @@ export function FeaturedArtistsSection({
                   paused ? "artist-marquee-paused" : ""
                 }`}
               >
-                {artists.map((a) => renderCard(a, "-a"))}
-                {artists.map((a) => renderCard(a, "-b"))}
+                {artists.map((a, idx) => renderCard(a, idx, "-a"))}
+                {artists.map((a, idx) => renderCard(a, idx, "-b"))}
               </div>
             </div>
           </div>
         ) : (
-          <div
-            className={`grid gap-5 max-w-[400px] md:max-w-none mx-auto ${
-              artists.length === 1
-                ? "grid-cols-1 max-w-[360px]"
-                : artists.length === 2
-                ? "grid-cols-1 md:grid-cols-2 max-w-[740px]"
-                : "grid-cols-1 md:grid-cols-3"
-            }`}
-          >
-            {artists.map((artist) => renderCard(artist))}
+          <div>
+            <div
+              ref={mobileSnapRef}
+              onScroll={handleMobileSnapScroll}
+              data-testid="featured-artist-grid"
+              className={`flex md:grid gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-2 md:pb-0 mx-auto ${
+                artists.length === 1
+                  ? "md:grid-cols-1 md:max-w-[360px]"
+                  : artists.length === 2
+                  ? "md:grid-cols-2 md:max-w-[740px]"
+                  : "md:grid-cols-3"
+              }`}
+            >
+              {artists.map((artist, idx) => renderCard(artist, idx))}
+            </div>
+            {artists.length > 1 && (
+              <div
+                data-testid="featured-artist-mobile-dots"
+                className="mt-4 flex md:hidden items-center justify-center gap-2"
+              >
+                {artists.map((artist, idx) => (
+                  <button
+                    key={artist.id}
+                    type="button"
+                    aria-label={`View ${artist.name}`}
+                    onClick={() => {
+                      const el = mobileSnapRef.current;
+                      if (!el) return;
+                      const cardWidth = el.scrollWidth / artists.length;
+                      el.scrollTo({ left: idx * cardWidth, behavior: "smooth" });
+                    }}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      mobileIdx === idx
+                        ? "w-6 bg-[#F5B70A]"
+                        : "w-2 bg-[#2A2A2E] hover:bg-[#A1A1AA]"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -374,54 +557,30 @@ export function FeaturedArtistsSection({
 }
 
 export function AnimatedStatBubbles() {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [counts, setCounts] = useState({ t: 0, p: 0, a: 0, s: 0 });
-  const started = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !started.current) {
-          started.current = true;
-          let step = 0;
-          const totalSteps = 30;
-          const timer = setInterval(() => {
-            step += 1;
-            const prog = step / totalSteps;
-            setCounts({
-              t: Math.round(1 * prog),
-              p: Math.round(10 * prog),
-              a: Math.round(10 * prog),
-              s: Math.round(150 * prog),
-            });
-            if (step >= totalSteps) clearInterval(timer);
-          }, 30);
-        }
-      },
-      { threshold: 0.2 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   return (
-    <div ref={ref} className="contents">
+    <div className="contents">
       <div className="stat-bubble sb-1">
-        <div className="sb-number">{counts.t || 1}L+</div>
+        <div className="sb-number">
+          <CountUpNumber value="1L+" />
+        </div>
         <div className="sb-label">Tracks</div>
       </div>
       <div className="stat-bubble sb-2">
-        <div className="sb-number">{counts.p || 10}M+</div>
+        <div className="sb-number">
+          <CountUpNumber value="10M+" />
+        </div>
         <div className="sb-label">Plays</div>
       </div>
       <div className="stat-bubble sb-3">
-        <div className="sb-number">{counts.a || 10}K+</div>
+        <div className="sb-number">
+          <CountUpNumber value="10K+" />
+        </div>
         <div className="sb-label">Artists</div>
       </div>
       <div className="stat-bubble sb-4">
-        <div className="sb-number">{counts.s || 150}+</div>
+        <div className="sb-number">
+          <CountUpNumber value="150+" />
+        </div>
         <div className="sb-label">Stores</div>
       </div>
     </div>
@@ -509,34 +668,50 @@ export function ContactFormSection({
     }
   };
 
-  // Suppress unused-prop warning cleanly while keeping signature backwards-compatible
-  void contactEmail;
-  void contactPhone;
-  void contactAddress;
-
   return (
     <section
       id="contact"
-      className="bg-[#0f172a] flex justify-center items-center py-[80px] px-5 relative z-[5] border-t border-[#2a2a2a]"
+      className="bg-[#0A0A0B] flex justify-center items-center py-24 md:py-32 px-5 relative z-[5] border-t border-[#2A2A2E]"
     >
-      <div className="w-full max-w-[1100px] grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] rounded-[10px] overflow-hidden shadow-2xl">
+      <div className="w-full max-w-[1140px] grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] rounded-[20px] overflow-hidden border border-[#2A2A2E] shadow-2xl">
         <div
-          className="p-10 sm:p-[50px] text-white flex flex-col justify-center"
+          className="p-8 sm:p-12 text-white flex flex-col justify-center"
           style={{
             background: "radial-gradient(circle at top left, #1e293b, #0f172a)",
           }}
         >
-          <h2 className="text-[2.2rem] sm:text-[2.5rem] font-bold mb-5">
+          <span className="text-[13px] font-bold uppercase tracking-[2px] text-[#F5B70A] mb-3">
+            Direct Artist Support
+          </span>
+          <h2 className="goldex-h2 text-white mb-4">
             {title}
           </h2>
-          <p className="text-[1.1rem] leading-[1.6] text-[#cbd5e1] mb-[30px]">
+          <p className="text-base leading-relaxed text-[#CBD5E1] mb-7">
             {subtitle}
           </p>
+          <div className="space-y-2 mb-7 text-sm text-[#E2E8F0]">
+            <div>
+              <span className="text-[#94A3B8]">Email:</span>{" "}
+              <a href={`mailto:${contactEmail}`} className="font-medium text-white hover:text-[#F5B70A] transition-colors">
+                {contactEmail}
+              </a>
+            </div>
+            <div>
+              <span className="text-[#94A3B8]">Phone / WhatsApp:</span>{" "}
+              <a href={`tel:${contactPhone.replace(/\s+/g, "")}`} className="font-medium text-white hover:text-[#F5B70A] transition-colors">
+                {contactPhone}
+              </a>
+            </div>
+            <div>
+              <span className="text-[#94A3B8]">Headquarters:</span>{" "}
+              <span className="font-medium text-white">{contactAddress}</span>
+            </div>
+          </div>
           <div
             data-testid="contact-mailbox-showcase"
-            className="bg-white/10 border border-white/10 px-6 py-8 rounded-[12px] flex flex-col items-center justify-center text-center shadow-[0_12px_32px_rgba(0,0,0,0.25)]"
+            className="bg-white/10 border border-white/15 px-6 py-7 rounded-[14px] flex flex-col items-center justify-center text-center shadow-[0_12px_32px_rgba(0,0,0,0.25)]"
           >
-            <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400/20 via-blue-500/15 to-amber-500/25 border border-amber-300/35 flex items-center justify-center shadow-[0_0_28px_rgba(245,158,11,0.2)] goldex-mailbox-float">
+            <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400/20 via-blue-500/15 to-amber-500/25 border border-amber-300/35 flex items-center justify-center shadow-[0_0_28px_rgba(245,183,10,0.2)] goldex-mailbox-float">
               <svg
                 viewBox="0 0 64 64"
                 className="w-11 h-11"
@@ -546,8 +721,8 @@ export function ContactFormSection({
                 <defs>
                   <linearGradient id="goldexMailGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#FDE68A" />
-                    <stop offset="55%" stopColor="#F59E0B" />
-                    <stop offset="100%" stopColor="#D97706" />
+                    <stop offset="55%" stopColor="#F5B70A" />
+                    <stop offset="100%" stopColor="#D99A00" />
                   </linearGradient>
                 </defs>
                 <path
@@ -576,14 +751,14 @@ export function ContactFormSection({
                 />
               </svg>
             </div>
-            <span className="mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[1.5px] text-amber-300">
+            <span className="mt-4 inline-flex items-center gap-2 text-[13px] font-bold uppercase tracking-[1.5px] text-[#F5B70A]">
               Goldex Media Network Desk
             </span>
           </div>
         </div>
 
-        <div className="bg-white p-8 sm:p-[50px] text-[#333]">
-          <h3 className="text-[1.8rem] font-bold mb-[30px] text-[#0f172a]">
+        <div className="bg-white p-8 sm:p-12 text-[#0F172A]">
+          <h3 className="text-[1.75rem] font-bold mb-6 text-[#0F172A]">
             Ask us any questions you have.
           </h3>
 
@@ -591,7 +766,7 @@ export function ContactFormSection({
             <div
               role="status"
               data-testid="contact-success-banner"
-              className="mb-5 p-3.5 rounded-[5px] bg-[#dcfce7] text-[#166534] border border-[#22c55e] text-sm font-bold text-center"
+              className="mb-5 p-3.5 rounded-xl bg-[#dcfce7] text-[#166534] border border-[#22c55e] text-sm font-bold text-center"
             >
               {sentMessage}
             </div>
@@ -601,63 +776,112 @@ export function ContactFormSection({
             <div
               role="alert"
               data-testid="contact-error-banner"
-              className="mb-5 p-3.5 rounded-[5px] bg-[#fee2e2] text-[#991b1b] border border-[#ef4444] text-sm font-semibold text-center"
+              className="mb-5 p-3.5 rounded-xl bg-[#fee2e2] text-[#991b1b] border border-[#ef4444] text-sm font-semibold text-center"
             >
               {errorMessage}
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
-            <div className="mb-5">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label
+                htmlFor="contact-name"
+                className="block text-[13px] font-semibold uppercase tracking-wide text-[#334155] mb-1.5"
+              >
+                Your Name *
+              </label>
               <input
+                id="contact-name"
                 type="text"
                 name="name"
+                autoComplete="name"
                 required
-                placeholder="Your Name"
+                placeholder="e.g. Aarav Sharma"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full p-[15px] border border-[#e2e8f0] rounded-[5px] text-[0.95rem] bg-[#f8fafc] text-[#333] outline-none focus:border-[#ef4444] focus:bg-white transition-all"
+                className="w-full p-3.5 border border-[#CBD5E1] rounded-xl text-[15px] bg-[#F8FAFC] text-[#0F172A] placeholder:text-[#64748B] outline-none focus:border-[#D99A00] focus:ring-2 focus:ring-[#F5B70A]/35 focus:bg-white focus:-translate-y-0.5 transition-all"
               />
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-5 mb-5">
-              <input
-                type="email"
-                name="email"
-                required
-                placeholder="Enter your email*"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full p-[15px] border border-[#e2e8f0] rounded-[5px] text-[0.95rem] bg-[#f8fafc] text-[#333] outline-none focus:border-[#ef4444] focus:bg-white transition-all"
-              />
-              <input
-                type="text"
-                name="phone"
-                placeholder="Phone #"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full p-[15px] border border-[#e2e8f0] rounded-[5px] text-[0.95rem] bg-[#f8fafc] text-[#333] outline-none focus:border-[#ef4444] focus:bg-white transition-all"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label
+                  htmlFor="contact-email"
+                  className="block text-[13px] font-semibold uppercase tracking-wide text-[#334155] mb-1.5"
+                >
+                  Email Address *
+                </label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  placeholder="artist@example.com"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full p-3.5 border border-[#CBD5E1] rounded-xl text-[15px] bg-[#F8FAFC] text-[#0F172A] placeholder:text-[#64748B] outline-none focus:border-[#D99A00] focus:ring-2 focus:ring-[#F5B70A]/35 focus:bg-white focus:-translate-y-0.5 transition-all"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="contact-phone"
+                  className="block text-[13px] font-semibold uppercase tracking-wide text-[#334155] mb-1.5"
+                >
+                  Phone / WhatsApp
+                </label>
+                <input
+                  id="contact-phone"
+                  type="tel"
+                  name="phone"
+                  autoComplete="tel"
+                  placeholder="+91 98765 43210"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="w-full p-3.5 border border-[#CBD5E1] rounded-xl text-[15px] bg-[#F8FAFC] text-[#0F172A] placeholder:text-[#64748B] outline-none focus:border-[#D99A00] focus:ring-2 focus:ring-[#F5B70A]/35 focus:bg-white focus:-translate-y-0.5 transition-all"
+                />
+              </div>
             </div>
 
-            <div className="mb-6">
+            <div>
+              <label
+                htmlFor="contact-message"
+                className="block text-[13px] font-semibold uppercase tracking-wide text-[#334155] mb-1.5"
+              >
+                Your Message *
+              </label>
               <textarea
+                id="contact-message"
                 name="message"
                 required
-                placeholder="Write your message"
+                placeholder="Tell us about your upcoming release or label inquiry..."
                 value={form.message}
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
-                className="w-full p-[15px] border border-[#e2e8f0] rounded-[5px] text-[0.95rem] bg-[#f8fafc] text-[#333] outline-none focus:border-[#ef4444] focus:bg-white transition-all resize-none h-[120px]"
+                className="w-full p-3.5 border border-[#CBD5E1] rounded-xl text-[15px] bg-[#F8FAFC] text-[#0F172A] placeholder:text-[#64748B] outline-none focus:border-[#D99A00] focus:ring-2 focus:ring-[#F5B70A]/35 focus:bg-white focus:-translate-y-0.5 transition-all resize-none h-[120px]"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="bg-[#ea580c] hover:bg-[#c2410c] text-white px-[35px] py-[14px] rounded-[5px] text-base font-bold cursor-pointer transition-all hover:-translate-y-0.5 inline-flex items-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="min-h-[48px] px-8 rounded-full bg-[#F5B70A] hover:bg-[#D99A00] text-[#0A0A0B] text-base font-bold cursor-pointer transition-all hover:-translate-y-0.5 shadow-[0_10px_28px_rgba(245,183,10,0.3)] inline-flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <span>{submitting ? "Sending..." : "Send Message"}</span>
-              <Send className="w-4 h-4" />
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Sending...</span>
+                </>
+              ) : sentMessage ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Message Sent</span>
+                </>
+              ) : (
+                <>
+                  <span>Send Message</span>
+                  <Send className="w-4 h-4" />
+                </>
+              )}
             </button>
           </form>
         </div>

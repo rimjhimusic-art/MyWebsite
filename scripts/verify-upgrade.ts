@@ -225,7 +225,7 @@ async function main() {
       { name: "desktop", width: 1440, height: 900 },
       { name: "laptop", width: 1280, height: 800 },
       { name: "tablet", width: 768, height: 1024 },
-      { name: "mobile", width: 390, height: 844 },
+      { name: "mobile", width: 375, height: 812 },
     ];
 
     for (const vp of viewports) {
@@ -249,6 +249,56 @@ async function main() {
       const socialLinksCount = await page.locator('[data-testid="artist-modal-socials"] a').count();
       assert(socialLinksCount >= 1, `Expected configured socials in modal on ${vp.name}`);
       await page.locator('[aria-label="Close modal"]').click();
+
+      // Homepage Redesign, Stray "$" Fix, 5 New Sections, SEO & Accessibility checks
+      const heroVideosCount = await page.locator("section").first().locator("video").count();
+      if (vp.width < 768) {
+        assert(heroVideosCount === 0, `Expected 0 hero <video> elements on mobile ${vp.width}px, got ${heroVideosCount}`);
+        const mobileDots = page.locator('[data-testid="featured-artist-mobile-dots"]');
+        if (await mobileDots.count()) {
+          await mobileDots.waitFor({ state: "visible" });
+        }
+      } else {
+        assert(heroVideosCount <= 1, `Expected at most 1 active hero <video> on ${vp.name}, got ${heroVideosCount}`);
+      }
+
+      const vevoCardText = await page.locator('[data-testid="vevo-channel-card"]').innerText();
+      assert(!/\n\$\n|^\$$/m.test(vevoCardText), `Stray "$" found inside VEVO channel card on ${vp.name}: ${vevoCardText}`);
+
+      await page.locator('[data-testid="india-signal-arcs"]').waitFor({ state: "attached" });
+      for (const tid of [
+        "home-how-it-works",
+        "home-testimonials",
+        "home-pricing-preview",
+        "home-faq-section",
+        "home-final-cta",
+      ]) {
+        await page.locator(`[data-testid="${tid}"]`).waitFor({ state: "attached" });
+      }
+
+      const seoMetaCheck = await page.evaluate(() => {
+        const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href") || "";
+        const ldScripts = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map(
+          (s) => s.textContent || ""
+        );
+        const joinedLd = ldScripts.join("\n");
+        const hasOrg = joinedLd.includes('"@type":"Organization"') || joinedLd.includes('"@type": "Organization"');
+        const hasFaq = joinedLd.includes('"@type":"FAQPage"') || joinedLd.includes('"@type": "FAQPage"');
+        const nameLabel = Boolean(document.querySelector('label[for="contact-name"]'));
+        const nameAuto = document.querySelector('#contact-name')?.getAttribute("autocomplete") || "";
+        return { canonical, hasOrg, hasFaq, nameLabel, nameAuto };
+      });
+      assert(seoMetaCheck.canonical.length > 0, `Missing <link rel="canonical"> on / (${vp.name})`);
+      assert(seoMetaCheck.hasOrg && seoMetaCheck.hasFaq, `Missing Organization/FAQPage JSON-LD on / (${vp.name})`);
+      assert(seoMetaCheck.nameLabel && seoMetaCheck.nameAuto === "name", `Contact form missing label/autocomplete on / (${vp.name})`);
+
+      // Navbar scroll shrink check
+      await page.evaluate(() => window.scrollTo(0, 260));
+      await page.waitForTimeout(220);
+      const navHeightScrolled = await page.locator("header > div").first().evaluate((el) => el.getBoundingClientRect().height);
+      assert(navHeightScrolled <= 72, `Expected shrunk navbar <= 72px on scroll, got ${navHeightScrolled}`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(160);
 
       // Check NEW badge visibility & link navigation
       if (vp.width >= 1024) {

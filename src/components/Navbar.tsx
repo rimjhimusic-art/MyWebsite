@@ -49,13 +49,30 @@ export function Navbar({
 }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 50);
-    onScroll();
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
+    let raf = 0;
+    const updateScroll = () => {
+      raf = 0;
+      const y = window.scrollY || 0;
+      setScrolled(y > 40);
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      setScrollProgress(Math.min(1, Math.max(0, y / maxScroll)));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(updateScroll);
+    };
+    updateScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
 
   const isAdmin =
@@ -102,14 +119,23 @@ export function Navbar({
       )}
 
       <header
-        className={`fixed top-0 left-0 w-full z-[1000] transition-all duration-400 ${
+        className={`fixed top-0 left-0 w-full z-[1000] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           scrolled
             ? isLightScrolled
-              ? "bg-white/95 backdrop-blur-md border-b border-zinc-200 py-3 px-5 lg:px-10 shadow-sm"
-              : "bg-black/75 backdrop-blur-xl border-b border-white/10 py-3 px-5 lg:px-10 shadow-lg"
-            : "bg-transparent border-b border-transparent py-4 px-5 lg:px-10"
+              ? "h-[64px] bg-white/95 backdrop-blur-md border-b border-zinc-200 px-5 lg:px-10 shadow-sm flex items-center"
+              : "h-[64px] bg-[rgba(10,10,11,0.7)] backdrop-blur-md border-b border-[#2A2A2E] px-5 lg:px-10 shadow-lg flex items-center"
+            : "h-[81px] bg-transparent border-b border-transparent px-5 lg:px-10 flex items-center"
         }`}
       >
+        {/* Top 2px thin gold scroll-progress bar */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 h-[2px] bg-[#F5B70A] origin-left transition-transform duration-100"
+          style={{
+            width: "100%",
+            transform: `scaleX(${scrollProgress})`,
+          }}
+        />
         <div className="w-full flex items-center justify-between">
           <Link
             href="/"
@@ -132,7 +158,7 @@ export function Navbar({
                 height: `${Math.min(Math.max(logoHeight, 24), 68)}px`,
                 maxWidth: `${Math.min(Math.max(logoWidth, 60), 280)}px`,
               }}
-              className={`relative z-[1] w-auto object-contain transition-all ${
+              className={`relative z-[1] w-auto max-w-[138px] sm:max-w-[260px] object-contain transition-all ${
                 isLightScrolled ? "brightness-0 opacity-85" : ""
               }`}
             />
@@ -155,23 +181,23 @@ export function Navbar({
                   href={item.href}
                   target={item.openNewTab ? "_blank" : undefined}
                   rel={item.openNewTab ? "noopener noreferrer" : undefined}
-                  className={`relative inline-flex items-center gap-1.5 font-bold text-[0.78rem] xl:text-[0.8rem] uppercase tracking-[1px] transition-colors whitespace-nowrap after:content-[''] after:absolute after:h-[2px] after:left-0 after:bottom-[-5px] after:bg-[#3b82f6] after:transition-all after:duration-300 ${
+                  className={`relative inline-flex items-center gap-1.5 font-semibold text-[0.85rem] uppercase tracking-[0.9px] transition-colors whitespace-nowrap after:content-[''] after:absolute after:h-[2px] after:left-1/2 after:-translate-x-1/2 after:bottom-[-6px] after:bg-[#F5B70A] after:transition-all after:duration-300 ${
                     active
                       ? isLightScrolled
-                        ? "text-[#1a73e8] after:w-full"
+                        ? "text-[#D99A00] after:w-full"
                         : "text-white after:w-full"
                       : isLightScrolled
-                      ? "text-[#5f6368] hover:text-[#1a73e8] after:w-0 hover:after:w-full"
-                      : "text-[#ddd] hover:text-white after:w-0 hover:after:w-full"
+                      ? "text-[#4b5563] hover:text-[#111827] after:w-0 hover:after:w-full"
+                      : "text-[#d4d4d8] hover:text-white after:w-0 hover:after:w-full"
                   }`}
                 >
                   <span>{item.label}</span>
                   {showBadge && (
                     <span
-                      className={`inline-flex items-center px-1.5 py-[1px] rounded-full text-[9px] font-extrabold tracking-[0.08em] uppercase border backdrop-blur-md ${
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] leading-none font-bold tracking-[0.04em] uppercase border backdrop-blur-md ${
                         isLightScrolled
-                          ? "bg-blue-600/15 border-blue-600/40 text-blue-700"
-                          : "bg-blue-500/25 border-blue-400/50 text-blue-200"
+                          ? "bg-amber-500/15 border-amber-600/40 text-amber-800"
+                          : "bg-[#F5B70A]/15 border-[#F5B70A]/45 text-[#F5B70A]"
                       } ${badgePulse ? "goldex-new-badge-pulse" : ""}`}
                     >
                       {badgeText}
@@ -182,14 +208,14 @@ export function Navbar({
             })}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {user ? (
               <Link
                 href={dashboardHref}
-                className={`px-4 sm:px-[25px] py-2 sm:py-[10px] rounded-[4px] border font-bold text-xs sm:text-[0.85rem] uppercase tracking-[0.5px] transition-all whitespace-nowrap ${
+                className={`h-10 sm:h-11 px-3.5 sm:px-6 rounded-full border font-semibold text-[13px] sm:text-[15px] transition-all whitespace-nowrap inline-flex items-center justify-center ${
                   isLightScrolled
-                    ? "border-[#dadce0] text-[#5f6368] hover:bg-[#1a73e8] hover:text-white hover:border-[#1a73e8]"
-                    : "border-white/50 text-white hover:bg-white hover:text-black hover:border-white"
+                    ? "border-[#D99A00] text-[#0A0A0B] bg-[#F5B70A] hover:bg-[#D99A00]"
+                    : "border-[#2A2A2E] text-white bg-white/[0.04] hover:bg-[#F5B70A] hover:text-[#0A0A0B] hover:border-[#F5B70A]"
                 }`}
               >
                 Dashboard
@@ -199,10 +225,10 @@ export function Navbar({
                 href={buttonLink.href}
                 target={buttonLink.openNewTab ? "_blank" : undefined}
                 rel={buttonLink.openNewTab ? "noopener noreferrer" : undefined}
-                className={`px-4 sm:px-[25px] py-2 sm:py-[10px] rounded-[4px] border font-bold text-xs sm:text-[0.85rem] uppercase tracking-[0.5px] transition-all whitespace-nowrap ${
+                className={`h-10 sm:h-11 px-3.5 sm:px-6 rounded-full border font-semibold text-[13px] sm:text-[15px] transition-all whitespace-nowrap inline-flex items-center justify-center ${
                   isLightScrolled
-                    ? "border-[#dadce0] text-[#5f6368] hover:bg-[#1a73e8] hover:text-white hover:border-[#1a73e8]"
-                    : "border-white/50 text-white hover:bg-white hover:text-black hover:border-white"
+                    ? "border-[#D99A00] text-[#0A0A0B] bg-[#F5B70A] hover:bg-[#D99A00]"
+                    : "border-[#2A2A2E] text-white bg-white/[0.04] hover:bg-[#F5B70A] hover:text-[#0A0A0B] hover:border-[#F5B70A]"
                 }`}
               >
                 {buttonLink.label}
@@ -225,8 +251,8 @@ export function Navbar({
         </div>
 
         {mobileOpen && (
-          <div className="lg:hidden mt-3 rounded-xl bg-black/95 backdrop-blur-xl border border-white/10 px-5 py-4 space-y-2.5 shadow-2xl">
-            <div className="pb-2 border-b border-white/10">
+          <div className="lg:hidden absolute left-4 right-4 top-full mt-2 rounded-xl bg-[#0A0A0B]/95 backdrop-blur-xl border border-[#2A2A2E] px-5 py-4 space-y-2.5 shadow-2xl z-[1010]">
+            <div className="pb-2 border-b border-[#2A2A2E]">
               <img src={logoUrl} alt={siteName} className="h-8 w-auto object-contain" />
             </div>
             {regularLinks.map((item) => {
@@ -241,14 +267,14 @@ export function Navbar({
                   target={item.openNewTab ? "_blank" : undefined}
                   rel={item.openNewTab ? "noopener noreferrer" : undefined}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center justify-between py-2 text-xs font-bold uppercase tracking-[1px] border-b border-white/10 ${
-                    active ? "text-[#3b82f6]" : "text-zinc-200 hover:text-white"
+                  className={`flex items-center justify-between py-2.5 text-[13px] font-bold uppercase tracking-[1px] border-b border-[#2A2A2E]/70 ${
+                    active ? "text-[#F5B70A]" : "text-zinc-200 hover:text-white"
                   }`}
                 >
                   <span>{item.label}</span>
                   {item.href === "/updates" && settings?.showNewUpdatesBadge !== false && (
                     <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-[0.08em] uppercase bg-blue-500/25 border border-blue-400/50 text-blue-200 backdrop-blur-md ${
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] leading-none font-bold uppercase bg-[#F5B70A]/15 border border-[#F5B70A]/45 text-[#F5B70A] backdrop-blur-md ${
                         settings?.newUpdatesBadgePulse !== false ? "goldex-new-badge-pulse" : ""
                       }`}
                     >
@@ -261,7 +287,7 @@ export function Navbar({
             <Link
               href={user ? dashboardHref : buttonLink.href}
               onClick={() => setMobileOpen(false)}
-              className="block py-2 text-xs font-bold uppercase tracking-[1px] text-[#3b82f6]"
+              className="mt-2 flex items-center justify-center h-12 rounded-full bg-[#F5B70A] hover:bg-[#D99A00] text-[#0A0A0B] text-[15px] font-semibold"
             >
               {user ? "Open Dashboard" : buttonLink.label}
             </Link>
