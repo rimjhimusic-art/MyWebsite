@@ -102,7 +102,9 @@ export function AboutDualSlider({
 
   if (activeSlides.length === 0) return null;
 
-  const doubled = [...activeSlides, ...activeSlides];
+  const repeatsPerHalf = Math.max(1, Math.ceil(14 / activeSlides.length));
+  const halfSlides = Array.from({ length: repeatsPerHalf }, () => activeSlides).flat();
+  const doubled = [...halfSlides, ...halfSlides];
   const autoplay = sliderSettings?.autoplay !== false;
   const pauseOnHover = sliderSettings?.pauseOnHover !== false;
   const showCaptions = sliderSettings?.showCaptions !== false;
@@ -222,14 +224,25 @@ export function TeamCardDeck({
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
+    const checkVisible = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight * 0.96 && rect.bottom >= 0) {
+        setDealt(true);
+      }
+    };
     const obs = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) setDealt(true);
       },
-      { threshold: 0.15 }
+      { threshold: 0.01 }
     );
     obs.observe(el);
-    return () => obs.disconnect();
+    checkVisible();
+    window.addEventListener("goldex:anim-recover", checkVisible);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("goldex:anim-recover", checkVisible);
+    };
   }, []);
 
   return (

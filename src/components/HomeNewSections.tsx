@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import {
   ArrowRight,
   Check,
@@ -19,6 +19,7 @@ import {
   MagneticGoldButton,
   RevealBlock,
   RevealHeading,
+  useSafeReducedMotion,
 } from "@/components/HomeMotion";
 
 const GOLDEX_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -164,7 +165,7 @@ const DEFAULT_HOW_STEPS = [
 ];
 
 export function HowItWorksSection() {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
 
   return (
     <section
@@ -196,7 +197,7 @@ export function HowItWorksSection() {
               style={{ transformOrigin: "left" }}
               initial={prefersReduced ? false : { scaleX: 0 }}
               whileInView={{ scaleX: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 1.1, ease: GOLDEX_EASE }}
             />
           </div>
@@ -211,7 +212,7 @@ export function HowItWorksSection() {
                       <motion.div
                         initial={prefersReduced ? false : { scale: 0.85, opacity: 0.6 }}
                         whileInView={{ scale: 1, opacity: 1 }}
-                        viewport={{ once: true, amount: 0.35 }}
+                        viewport={{ once: true, amount: "some" }}
                         transition={{ duration: 0.5, delay: idx * 0.18 }}
                         className="w-14 h-14 rounded-2xl bg-[#F5B70A]/12 border border-[#F5B70A]/45 flex items-center justify-center text-[#F5B70A] shadow-[0_0_24px_rgba(245,183,10,0.16)]"
                       >
@@ -300,11 +301,19 @@ export function TestimonialsSection() {
         onMouseLeave={() => setPaused(false)}
       >
         <div
-          className={`flex gap-6 w-max px-5 artist-marquee-track ${
+          data-testid="testimonials-marquee-track"
+          className={`flex gap-6 pr-6 w-max artist-marquee-track-reverse ${
             paused ? "artist-marquee-paused" : ""
           }`}
         >
-          {[...ARTIST_TESTIMONIALS, ...ARTIST_TESTIMONIALS].map((t, i) => (
+          {[
+            ...ARTIST_TESTIMONIALS,
+            ...ARTIST_TESTIMONIALS,
+            ...ARTIST_TESTIMONIALS,
+            ...ARTIST_TESTIMONIALS,
+            ...ARTIST_TESTIMONIALS,
+            ...ARTIST_TESTIMONIALS,
+          ].map((t, i) => (
             <article
               key={`${t.name}-${i}`}
               className="w-[82vw] max-w-[380px] shrink-0 rounded-2xl border border-[#2A2A2E] bg-[#141416] p-7 flex flex-col justify-between shadow-[0_14px_32px_rgba(0,0,0,0.3)] hover:border-[#F5B70A]/60 transition-colors"
@@ -663,7 +672,11 @@ export function FinalCtaBannerSection() {
       <div className="max-w-[1140px] mx-auto rounded-[28px] border border-[#F5B70A]/35 bg-gradient-to-br from-[#141416] via-[#12100b] to-[#141416] p-8 sm:p-14 text-center relative overflow-hidden shadow-[0_24px_70px_rgba(245,183,10,0.12)]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[240px] rounded-full blur-3xl bg-[#F5B70A]/15"
+          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[260px] rounded-full"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, rgba(245, 183, 10, 0.22) 0%, transparent 70%)",
+          }}
         />
 
         <div className="relative z-10 max-w-2xl mx-auto">

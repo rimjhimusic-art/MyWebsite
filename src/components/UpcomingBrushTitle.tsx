@@ -122,18 +122,26 @@ export function UpcomingBrushTitle({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const fineMq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const fineMq = window.matchMedia("(any-hover: hover), (hover: hover) and (pointer: fine)");
     const reduceMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
       finePointerRef.current = fineMq.matches;
       reducedMotionRef.current = reduceMq.matches;
     };
+    const onRecover = () => {
+      sync();
+      for (const el of letterRefs.current) {
+        if (el) el.style.transform = "translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) scale(1)";
+      }
+    };
     sync();
     fineMq.addEventListener("change", sync);
     reduceMq.addEventListener("change", sync);
+    window.addEventListener("goldex:anim-recover", onRecover);
     return () => {
       fineMq.removeEventListener("change", sync);
       reduceMq.removeEventListener("change", sync);
+      window.removeEventListener("goldex:anim-recover", onRecover);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
@@ -150,7 +158,7 @@ export function UpcomingBrushTitle({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLHeadingElement>) => {
-    if (!useMouseFloat || !finePointerRef.current || reducedMotionRef.current) return;
+    if (!useMouseFloat || reducedMotionRef.current) return;
     if (e.pointerType === "touch") return;
     const host = containerRef.current;
     if (!host) return;

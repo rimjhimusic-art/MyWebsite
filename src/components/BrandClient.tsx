@@ -179,12 +179,17 @@ export function BrandClient({
     <div className="min-h-screen bg-[#050505] text-white relative">
       {activeCreator && (
         <div
-          className="fixed inset-[-50px] z-0 bg-cover bg-center transition-all duration-500 pointer-events-none"
-          style={{
-            backgroundImage: `url('${activeCreator.imageUrl}')`,
-            filter: "blur(80px) brightness(0.3)",
-          }}
-        />
+          aria-hidden="true"
+          className="fixed inset-0 z-0 overflow-hidden pointer-events-none flex items-center justify-center"
+        >
+          <div
+            className="w-[720px] h-[720px] max-w-none bg-cover bg-center transition-all duration-500 scale-[2.4]"
+            style={{
+              backgroundImage: `url('${activeCreator.imageUrl}')`,
+              filter: "blur(36px) brightness(0.32)",
+            }}
+          />
+        </div>
       )}
       <div
         className="fixed inset-0 z-0 pointer-events-none"

@@ -2,10 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, Globe, Loader2, Send, X } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
-import { CountUpNumber, HeroParallaxWrap } from "@/components/HomeMotion";
+import { CountUpNumber, HeroParallaxWrap, useSafeReducedMotion } from "@/components/HomeMotion";
+import { useAnimationLifecycle } from "@/components/AnimationLifecycle";
 import {
   AppleMusicIcon,
   FacebookIcon,
@@ -63,36 +64,64 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [allowVideo, setAllowVideo] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lifecycle = useAnimationLifecycle();
+
+  useEffect(() => {
+    const unregister = lifecycle?.registerEffect("hero-background-video");
+    return () => unregister?.();
+  }, [lifecycle]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const evaluate = () => {
       const desktop = window.matchMedia("(min-width: 768px)").matches;
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
       const saveData = Boolean(conn?.saveData);
-      setAllowVideo(desktop && !reducedMotion && !saveData);
+      // Always allow desktop hero background video unless Save-Data is explicitly enabled
+      setAllowVideo(desktop && !saveData);
     };
     evaluate();
     const mqDesktop = window.matchMedia("(min-width: 768px)");
-    const mqMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     mqDesktop.addEventListener("change", evaluate);
-    mqMotion.addEventListener("change", evaluate);
-    return () => {
-      mqDesktop.removeEventListener("change", evaluate);
-      mqMotion.removeEventListener("change", evaluate);
-    };
+    return () => mqDesktop.removeEventListener("change", evaluate);
   }, []);
 
   useEffect(() => {
     if (clips.length <= 1) return;
     const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      setVideoFailed(false);
       setActiveIdx((prev) => (prev + 1) % clips.length);
     }, 6500);
     return () => clearInterval(timer);
   }, [clips.length]);
 
   const activeClip = clips[activeIdx] || clips[0];
+
+  const attemptPlay = React.useCallback(() => {
+    const vid = videoRef.current;
+    if (!vid || !allowVideo) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    vid.muted = true;
+    vid.defaultMuted = true;
+    vid.playsInline = true;
+    const p = vid.play();
+    if (p && typeof p.catch === "function") {
+      p.catch(() => {
+        // Autoplay blocked by browser policy; gracefully keep high-res poster visible
+      });
+    }
+  }, [allowVideo]);
+
+  useEffect(() => {
+    if (!allowVideo) return;
+    attemptPlay();
+    const onRecover = () => attemptPlay();
+    window.addEventListener("goldex:anim-recover", onRecover);
+    return () => window.removeEventListener("goldex:anim-recover", onRecover);
+  }, [allowVideo, activeIdx, attemptPlay]);
 
   return (
     <HeroParallaxWrap className="absolute inset-0 w-full h-full z-0 overflow-hidden bg-[#0A0A0B]">
@@ -115,9 +144,10 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
         />
       ))}
 
-      {/* Only mount the single active video on desktop/unconstrained network */}
-      {allowVideo && activeClip && (
+      {/* Active muted inline video for desktop browsers (Chrome, Firefox, Edge, Safari) with graceful recovery */}
+      {allowVideo && !videoFailed && activeClip && (
         <video
+          ref={videoRef}
           key={activeClip.video}
           src={activeClip.video}
           poster={activeClip.poster}
@@ -125,7 +155,10 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="auto"
+          onLoadedData={attemptPlay}
+          onCanPlay={attemptPlay}
+          onError={() => setVideoFailed(true)}
           className="absolute inset-0 w-full h-full object-cover"
           style={{
             filter: "brightness(0.76) contrast(1.12) saturate(0.9)",
@@ -147,52 +180,51 @@ function InteractiveArtistCard({
   onClick: (e: React.MouseEvent<HTMLDivElement>, artist: FeaturedArtistItem) => void;
   index: number;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (prefersReduced) return;
-    if (typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches) return;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch") return;
     const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const xPct = (e.clientX - rect.left) / rect.width;
     const yPct = (e.clientY - rect.top) / rect.height;
-    const ry = (xPct - 0.5) * 14; // max +/- 7deg
-    const rx = (0.5 - yPct) * 14;
+    const ry = prefersReduced ? 0 : (xPct - 0.5) * 14;
+    const rx = prefersReduced ? 0 : (0.5 - yPct) * 14;
     setTilt({ rx, ry, gx: xPct * 100, gy: yPct * 100, hovering: true });
   };
 
-  const handleMouseLeave = () => {
+  const handlePointerLeave = () => {
     setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
   };
 
   return (
     <motion.div
-      onClick={(e) => onClick(e, artist)}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
       data-testid="featured-artist-card"
       initial={prefersReduced ? false : { opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.55, delay: (index % 4) * 0.08, ease: [0.22, 1, 0.36, 1] }}
-      style={
-        prefersReduced
-          ? undefined
-          : {
-              transform: tilt.hovering
-                ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-8px)`
-                : "perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)",
-              transition: tilt.hovering
-                ? "transform 120ms ease-out, border-color 250ms ease, box-shadow 250ms ease"
-                : "transform 420ms cubic-bezier(0.22,1,0.36,1), border-color 250ms ease, box-shadow 250ms ease",
-            }
-      }
-      className={`group relative h-[330px] rounded-[20px] bg-[#141416] border border-[#2A2A2E] overflow-hidden cursor-pointer text-left hover:border-[#F5B70A] hover:shadow-[0_22px_45px_rgba(245,183,10,0.18)] ${
+      className={
         isCarousel
           ? "w-[78vw] max-w-[310px] sm:w-[320px] shrink-0 snap-center"
           : "w-[80vw] max-w-[330px] md:w-full md:max-w-none shrink-0 snap-center"
-      }`}
+      }
     >
+      <div
+        onClick={(e) => onClick(e, artist)}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        style={{
+          transform: tilt.hovering
+            ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-8px)`
+            : "perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)",
+          transition: tilt.hovering
+            ? "transform 120ms ease-out, border-color 250ms ease, box-shadow 250ms ease"
+            : "transform 420ms cubic-bezier(0.22,1,0.36,1), border-color 250ms ease, box-shadow 250ms ease",
+        }}
+        className="group relative h-[330px] w-full rounded-[20px] bg-[#141416] border border-[#2A2A2E] overflow-hidden cursor-pointer text-left hover:border-[#F5B70A] hover:shadow-[0_22px_45px_rgba(245,183,10,0.18)]"
+      >
       <div className="w-full h-full absolute inset-0">
         <img
           src={artist.imageUrl || "/ref/abir.jpg"}
@@ -236,6 +268,7 @@ function InteractiveArtistCard({
         <div className="text-[13px] font-medium text-[#A1A1AA] uppercase tracking-[1px]">
           {artist.roleBadge || "Independent Artist"}
         </div>
+      </div>
       </div>
     </motion.div>
   );
@@ -420,7 +453,7 @@ export function FeaturedArtistsSection({
               data-testid="featured-artist-carousel"
             >
               <div
-                className={`artist-marquee-track flex gap-5 w-max py-2 ${
+                className={`artist-marquee-track flex gap-5 pr-5 w-max py-2 ${
                   paused ? "artist-marquee-paused" : ""
                 }`}
               >

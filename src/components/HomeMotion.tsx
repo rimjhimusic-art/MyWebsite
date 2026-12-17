@@ -15,8 +15,17 @@ import {
 
 const GOLDEX_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+export function useSafeReducedMotion(): boolean {
+  const reduced = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  return Boolean(mounted && reduced);
+}
+
 export function CustomGoldCursor() {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
   const [enabled, setEnabled] = useState(false);
   const [visible, setVisible] = useState(false);
   const [active, setActive] = useState(false);
@@ -28,16 +37,18 @@ export function CustomGoldCursor() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const updateEnabled = () => setEnabled(finePointer.matches && !prefersReduced);
+    // Allow cursor highlight when any mouse/trackpad is present (even on Windows 2-in-1 touchscreens)
+    const anyHover = window.matchMedia("(any-hover: hover)");
+    const updateEnabled = () => setEnabled(anyHover.matches && !prefersReduced);
     updateEnabled();
-    finePointer.addEventListener("change", updateEnabled);
-    return () => finePointer.removeEventListener("change", updateEnabled);
+    anyHover.addEventListener("change", updateEnabled);
+    return () => anyHover.removeEventListener("change", updateEnabled);
   }, [prefersReduced]);
 
   useEffect(() => {
     if (!enabled) return;
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
       setVisible(true);
@@ -49,10 +60,10 @@ export function CustomGoldCursor() {
     };
     const onLeave = () => setVisible(false);
 
-    window.addEventListener("mousemove", onMove, { passive: true });
+    window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("mouseleave", onLeave);
     return () => {
-      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseleave", onLeave);
     };
   }, [enabled, mouseX, mouseY]);
@@ -82,8 +93,10 @@ export function CustomGoldCursor() {
 }
 
 export function HomeMotionProvider({ children }: { children: React.ReactNode }) {
+  // Use reducedMotion="never" at the provider level so calm non-vestibular fades, SVG draws, and glow remain active
+  // even when Windows OS Animation Effects is off, while vestibular motion hooks check useReducedMotion() explicitly.
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="never">
       <CustomGoldCursor />
       {children}
     </MotionConfig>
@@ -97,7 +110,7 @@ export function HeroParallaxWrap({
   children: React.ReactNode;
   className?: string;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
   const ref = useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
@@ -125,7 +138,7 @@ export function HeroHeadlineReveal({
   title: string;
   accentPhrase?: string;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
   const trimmed = (title || "").trim();
   const idx = trimmed.toLowerCase().indexOf(accentPhrase.toLowerCase());
 
@@ -215,24 +228,25 @@ export function MagneticGoldButton({
   className?: string;
   strength?: number;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
+  void prefersReduced;
   const ref = useRef<HTMLDivElement | null>(null);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const springX = useSpring(x, { stiffness: 320, damping: 22 });
   const springY = useSpring(y, { stiffness: 320, damping: 22 });
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (prefersReduced || !ref.current) return;
-    if (typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches) return;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch" || !ref.current) return;
     const rect = ref.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const relX = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
     const relY = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
     x.set(Math.max(-1, Math.min(1, relX)) * strength);
     y.set(Math.max(-1, Math.min(1, relY)) * strength);
   };
 
-  const handleMouseLeave = () => {
+  const handlePointerLeave = () => {
     x.set(0);
     y.set(0);
   };
@@ -241,10 +255,10 @@ export function MagneticGoldButton({
     <motion.div
       ref={ref}
       data-magnetic="true"
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={prefersReduced ? undefined : { x: springX, y: springY }}
-      whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      style={{ x: springX, y: springY }}
+      whileTap={{ scale: 0.97 }}
       className={`inline-block ${className}`}
     >
       {children}
@@ -261,10 +275,14 @@ export function RevealHeading({
   className?: string;
   delay?: number;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
 
   if (prefersReduced) {
-    return <div className={className}>{children}</div>;
+    return (
+      <div className={className}>
+        {children}
+      </div>
+    );
   }
 
   return (
@@ -272,7 +290,7 @@ export function RevealHeading({
       className={className}
       initial={{ opacity: 0, y: 22 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.65, delay, ease: GOLDEX_EASE }}
     >
       {children}
@@ -289,10 +307,14 @@ export function RevealBlock({
   className?: string;
   delay?: number;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
 
   if (prefersReduced) {
-    return <div className={className}>{children}</div>;
+    return (
+      <div className={className}>
+        {children}
+      </div>
+    );
   }
 
   return (
@@ -300,7 +322,7 @@ export function RevealBlock({
       className={className}
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.6, delay, ease: GOLDEX_EASE }}
     >
       {children}
@@ -329,14 +351,14 @@ export function CountUpNumber({
   className?: string;
   duration?: number;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
   const ref = useRef<HTMLSpanElement | null>(null);
-  const inView = useInView(ref, { once: true, amount: 0.35 });
+  const inView = useInView(ref, { once: true, amount: "some" });
   const parsed = React.useMemo(() => parseMetricDisplay(value), [value]);
   const [rendered, setRendered] = useState(value);
 
   useEffect(() => {
-    if (!parsed || prefersReduced || !inView) {
+    if (!parsed || !inView) {
       setRendered(value);
       return;
     }
@@ -344,7 +366,7 @@ export function CountUpNumber({
       ? String(parsed.target).split(".")[1]?.length || 0
       : 0;
     const controls = animate(0, parsed.target, {
-      duration,
+      duration: prefersReduced ? 0.7 : duration,
       ease: GOLDEX_EASE,
       onUpdate(latest) {
         const formatted =
@@ -370,7 +392,7 @@ export function VevoIconTile({
 }: {
   kind: "video" | "channel" | "monetize";
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useSafeReducedMotion();
 
   return (
     <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#E3001B]/35 bg-[#E3001B]/12 text-[#FF3B4E] shadow-[0_0_24px_rgba(227,0,27,0.18)]">
@@ -394,7 +416,7 @@ export function VevoIconTile({
               rx="3"
               initial={prefersReduced ? false : { pathLength: 0.2, opacity: 0.6 }}
               whileInView={{ pathLength: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.9, ease: GOLDEX_EASE }}
             />
             <motion.polygon
@@ -402,7 +424,7 @@ export function VevoIconTile({
               fill="currentColor"
               initial={prefersReduced ? false : { scale: 0.7, opacity: 0 }}
               whileInView={{ scale: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.5, delay: 0.3 }}
             />
           </>
@@ -413,14 +435,14 @@ export function VevoIconTile({
               d="M12 2L15 5H19V9L22 12L19 15V19H15L12 22L9 19H5V15L2 12L5 9V5H9L12 2Z"
               initial={prefersReduced ? false : { pathLength: 0.15, opacity: 0.6 }}
               whileInView={{ pathLength: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.95, ease: GOLDEX_EASE }}
             />
             <motion.path
               d="m9 12 2 2 4-4"
               initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
               whileInView={{ pathLength: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.5, delay: 0.35 }}
             />
           </>
@@ -433,14 +455,14 @@ export function VevoIconTile({
               r="9"
               initial={prefersReduced ? false : { pathLength: 0.2, opacity: 0.6 }}
               whileInView={{ pathLength: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.9, ease: GOLDEX_EASE }}
             />
             <motion.path
               d="M9 8h6M9 11h6M12 8c2 0 2.5 3 0 3l3.2 5M9.5 11l3 5"
               initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
               whileInView={{ pathLength: 1, opacity: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.7, delay: 0.3 }}
             />
           </>
@@ -453,31 +475,24 @@ export function VevoIconTile({
 const WAVEFORM_HEIGHTS = [24, 52, 36, 76, 44, 88, 60, 96, 52, 82, 42, 68, 92, 48, 72, 34, 62, 40];
 
 export function GoldWaveformBars() {
-  const prefersReduced = useReducedMotion();
-
+  // Pure CSS GPU compositor transform bars so equalizer stays silky across Chrome/Firefox/4K/8K
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none flex h-24 items-end justify-center gap-1.5 sm:gap-2.5 opacity-45"
+      data-testid="release-equalizer-bars"
+      className="pointer-events-none flex h-24 items-end justify-center gap-1.5 sm:gap-2.5 opacity-65"
     >
       {WAVEFORM_HEIGHTS.map((h, i) => (
-        <motion.span
+        <span
           key={i}
-          className="w-1.5 sm:w-2 rounded-full bg-gradient-to-t from-[#D99A00]/30 via-[#F5B70A]/75 to-[#FDE68A]"
-          style={{ height: `${h}%`, transformOrigin: "bottom" }}
-          animate={
-            prefersReduced
-              ? undefined
-              : {
-                  scaleY: [0.45, 1, 0.55, 0.85, 0.45],
-                }
+          className="goldex-eq-bar w-1.5 sm:w-2 rounded-full bg-gradient-to-t from-[#D99A00]/35 via-[#F5B70A]/85 to-[#FDE68A]"
+          style={
+            {
+              height: `${h}%`,
+              animationDuration: `${(1.5 + (i % 5) * 0.28).toFixed(2)}s`,
+              animationDelay: `${(i * -0.17).toFixed(2)}s`,
+            } as React.CSSProperties
           }
-          transition={{
-            duration: 2.2 + (i % 5) * 0.35,
-            repeat: Infinity,
-            ease: "easeInOut",
-            delay: i * 0.08,
-          }}
         />
       ))}
     </div>

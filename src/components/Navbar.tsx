@@ -119,12 +119,12 @@ export function Navbar({
       )}
 
       <header
-        className={`fixed top-0 left-0 w-full z-[1000] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed top-0 inset-x-0 z-[1000] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           scrolled
             ? isLightScrolled
-              ? "h-[64px] bg-white/95 backdrop-blur-md border-b border-zinc-200 px-5 lg:px-10 shadow-sm flex items-center"
-              : "h-[64px] bg-[rgba(10,10,11,0.7)] backdrop-blur-md border-b border-[#2A2A2E] px-5 lg:px-10 shadow-lg flex items-center"
-            : "h-[81px] bg-transparent border-b border-transparent px-5 lg:px-10 flex items-center"
+              ? "h-[64px] bg-white/95 backdrop-blur-md border-b border-zinc-200 px-4 sm:px-6 lg:px-10 shadow-sm"
+              : "h-[64px] bg-[rgba(10,10,11,0.82)] backdrop-blur-md border-b border-[#2A2A2E] px-4 sm:px-6 lg:px-10 shadow-lg"
+            : "h-[78px] sm:h-[81px] bg-transparent border-b border-transparent px-4 sm:px-6 lg:px-10"
         }`}
       >
         {/* Top 2px thin gold scroll-progress bar */}
@@ -136,20 +136,22 @@ export function Navbar({
             transform: `scaleX(${scrollProgress})`,
           }}
         />
-        <div className="w-full flex items-center justify-between">
+        <div className="w-full h-full flex items-center justify-between gap-2">
           <Link
             href="/"
             className="shrink-0 mr-auto flex items-center relative overflow-visible py-1"
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden"
+              data-testid="header-logo-bubbles"
+              style={{ contain: "layout style" }}
+              className="pointer-events-none absolute -inset-y-1 inset-x-0 overflow-hidden z-[2]"
             >
-              <span className="goldex-logo-particle w-1.5 h-1.5 left-[8%]" style={{ animationDelay: "0s", animationDuration: "3s" }} />
-              <span className="goldex-logo-particle w-2 h-2 left-[24%]" style={{ animationDelay: "-1.1s", animationDuration: "3.6s" }} />
-              <span className="goldex-logo-particle w-1 h-1 left-[42%]" style={{ animationDelay: "-2.1s", animationDuration: "2.8s" }} />
-              <span className="goldex-logo-particle w-1.5 h-1.5 left-[64%]" style={{ animationDelay: "-0.7s", animationDuration: "3.4s" }} />
-              <span className="goldex-logo-particle w-2 h-2 left-[84%]" style={{ animationDelay: "-1.8s", animationDuration: "3.9s" }} />
+              <span className="goldex-logo-particle w-2 h-2 left-[6%]" style={{ animationDelay: "0s", animationDuration: "3s" }} />
+              <span className="goldex-logo-particle w-2.5 h-2.5 left-[24%]" style={{ animationDelay: "-1.1s", animationDuration: "3.6s" }} />
+              <span className="goldex-logo-particle w-1.5 h-1.5 left-[44%]" style={{ animationDelay: "-2.1s", animationDuration: "2.8s" }} />
+              <span className="goldex-logo-particle w-2 h-2 left-[66%]" style={{ animationDelay: "-0.7s", animationDuration: "3.4s" }} />
+              <span className="goldex-logo-particle w-2.5 h-2.5 left-[86%]" style={{ animationDelay: "-1.8s", animationDuration: "3.9s" }} />
             </span>
             <img
               src={logoUrl}
@@ -158,7 +160,7 @@ export function Navbar({
                 height: `${Math.min(Math.max(logoHeight, 24), 68)}px`,
                 maxWidth: `${Math.min(Math.max(logoWidth, 60), 280)}px`,
               }}
-              className={`relative z-[1] w-auto max-w-[138px] sm:max-w-[260px] object-contain transition-all ${
+              className={`relative z-[1] w-auto max-w-[132px] sm:max-w-[260px] object-contain transition-all ${
                 isLightScrolled ? "brightness-0 opacity-85" : ""
               }`}
             />
@@ -251,10 +253,29 @@ export function Navbar({
         </div>
 
         {mobileOpen && (
-          <div className="lg:hidden absolute left-4 right-4 top-full mt-2 rounded-xl bg-[#0A0A0B]/95 backdrop-blur-xl border border-[#2A2A2E] px-5 py-4 space-y-2.5 shadow-2xl z-[1010]">
-            <div className="pb-2 border-b border-[#2A2A2E]">
-              <img src={logoUrl} alt={siteName} className="h-8 w-auto object-contain" />
-            </div>
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileOpen(false)}
+              className="lg:hidden fixed inset-0 bg-black/55 backdrop-blur-[2px] z-[1005]"
+            />
+            <div
+              data-testid="mobile-nav-drawer"
+              className={`lg:hidden fixed inset-x-3 sm:inset-x-6 mx-auto max-w-[460px] max-h-[calc(100vh-92px)] overflow-y-auto rounded-2xl bg-[#0A0A0B]/95 backdrop-blur-xl border border-[#2A2A2E] px-5 py-4 space-y-2 shadow-2xl z-[1010] ${
+                scrolled ? "top-[70px]" : "top-[84px]"
+              }`}
+            >
+              <div className="pb-2.5 border-b border-[#2A2A2E] flex items-center justify-between">
+                <img src={logoUrl} alt={siteName} className="h-8 w-auto object-contain" />
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Close mobile menu"
+                  className="p-1.5 rounded-lg border border-white/15 text-zinc-300 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             {regularLinks.map((item) => {
               const active =
                 item.href === "/"
@@ -284,14 +305,15 @@ export function Navbar({
                 </Link>
               );
             })}
-            <Link
-              href={user ? dashboardHref : buttonLink.href}
-              onClick={() => setMobileOpen(false)}
-              className="mt-2 flex items-center justify-center h-12 rounded-full bg-[#F5B70A] hover:bg-[#D99A00] text-[#0A0A0B] text-[15px] font-semibold"
-            >
-              {user ? "Open Dashboard" : buttonLink.label}
-            </Link>
-          </div>
+              <Link
+                href={user ? dashboardHref : buttonLink.href}
+                onClick={() => setMobileOpen(false)}
+                className="mt-2 flex items-center justify-center h-12 rounded-full bg-[#F5B70A] hover:bg-[#D99A00] text-[#0A0A0B] text-[15px] font-semibold"
+              >
+                {user ? "Open Dashboard" : buttonLink.label}
+              </Link>
+            </div>
+          </>
         )}
       </header>
     </>

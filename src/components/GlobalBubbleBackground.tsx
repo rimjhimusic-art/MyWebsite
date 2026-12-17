@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { useAnimationLifecycle } from "@/components/AnimationLifecycle";
 
 interface BubbleSpec {
   id: number;
@@ -33,13 +34,45 @@ const BUBBLE_SPECS: BubbleSpec[] = [
 ];
 
 export function GlobalBubbleBackground() {
+  const lifecycle = useAnimationLifecycle();
+  const [compactCount, setCompactCount] = useState(BUBBLE_SPECS.length);
+
+  useEffect(() => {
+    const unregister = lifecycle?.registerEffect("global-bubbles");
+    return () => unregister?.();
+  }, [lifecycle]);
+
+  // Adaptive particle density: trim simultaneous composited layers on ultra-high-res GPUs or low-core CPUs
+  // without ever disabling the visual bubble ambiance.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const adjust = () => {
+      const w = window.innerWidth;
+      const dpr = window.devicePixelRatio || 1;
+      const physicalPixels = w * window.innerHeight * dpr;
+      const cores = navigator.hardwareConcurrency || 4;
+      if (physicalPixels > 12_000_000 || cores <= 2) {
+        setCompactCount(10);
+      } else {
+        setCompactCount(BUBBLE_SPECS.length);
+      }
+    };
+    adjust();
+    window.addEventListener("resize", adjust, { passive: true });
+    return () => window.removeEventListener("resize", adjust);
+  }, []);
+
+  const visibleSpecs = BUBBLE_SPECS.slice(0, compactCount);
+  const paused = lifecycle ? !lifecycle.pageVisible : false;
+
   return (
     <div
       aria-hidden="true"
       data-testid="global-live-bubbles"
+      style={{ contain: "layout style paint" }}
       className="goldex-bubbles-layer fixed inset-0 overflow-hidden pointer-events-none select-none z-[25]"
     >
-      {BUBBLE_SPECS.map((b) => (
+      {visibleSpecs.map((b) => (
         <span
           key={b.id}
           className={`goldex-bubble goldex-bubble--${b.tone}`}
@@ -50,6 +83,7 @@ export function GlobalBubbleBackground() {
               height: `${b.size}px`,
               animationDuration: b.duration,
               animationDelay: b.delay,
+              animationPlayState: paused ? "paused" : "running",
               "--bubble-drift": b.driftX,
               "--bubble-opacity": String(b.opacity),
             } as React.CSSProperties

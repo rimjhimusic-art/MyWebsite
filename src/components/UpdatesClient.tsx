@@ -17,6 +17,7 @@ import { Navbar, type CmsBrandHeaderSettings, type CmsNavLink } from "@/componen
 import { Footer, type CmsFooterLink, type CmsFooterSettings } from "@/components/Footer";
 import { AppleMusicIcon, SpotifyIcon, YouTubeIcon } from "@/components/BrandIcons";
 import { UpcomingBrushTitle, UpcomingSynchronizedDots } from "@/components/UpcomingBrushTitle";
+import { useAnimationLifecycle } from "@/components/AnimationLifecycle";
 import {
   DEFAULT_UPDATES_HERO_EXTENDED,
   type HeroAlign,
@@ -200,6 +201,8 @@ function SpotifyCarouselTrack({
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(false);
+  const scrollAccumRef = useRef(0);
+  const lifecycle = useAnimationLifecycle();
 
   const shouldLoop = items.length >= 4 && autoScroll;
 
@@ -208,32 +211,58 @@ function SpotifyCarouselTrack({
     const el = scrollerRef.current;
     if (!el) return;
 
+    scrollAccumRef.current = el.scrollLeft;
+
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return;
+    const speedFactor = prefersReduced ? 0.45 : 1;
+
+    const step = (dt: number) => {
+      if (pausedRef.current || el.scrollWidth <= el.clientWidth) return;
+      const halfWidth = el.scrollWidth / 2;
+      if (halfWidth <= 0) return;
+      // Accumulate sub-pixel deltas cleanly so 120Hz/144Hz/240Hz monitors & high-DPI scaling never stall at 0px
+      const pxPerSec =
+        Math.max(24, halfWidth / Math.max(10, scrollSpeed || 32)) * speedFactor;
+      if (Math.abs(el.scrollLeft - scrollAccumRef.current) > 3) {
+        scrollAccumRef.current = el.scrollLeft;
+      }
+      scrollAccumRef.current += pxPerSec * dt;
+      if (scrollAccumRef.current >= halfWidth) {
+        scrollAccumRef.current -= halfWidth;
+      }
+      el.scrollLeft = scrollAccumRef.current;
+    };
+
+    const syncOnRecover = () => {
+      if (!el) return;
+      scrollAccumRef.current = el.scrollLeft;
+    };
+    window.addEventListener("goldex:anim-recover", syncOnRecover);
+
+    if (lifecycle) {
+      const unregister = lifecycle.registerLoop(`spotify-carousel-${items.length}`, step);
+      return () => {
+        unregister();
+        window.removeEventListener("goldex:anim-recover", syncOnRecover);
+      };
+    }
 
     let rafId = 0;
     let lastTs = performance.now();
-
-    const step = (ts: number) => {
-      const dt = Math.min(0.08, (ts - lastTs) / 1000);
+    const standaloneTick = (ts: number) => {
+      const dt = Math.min(0.08, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
-
-      if (!pausedRef.current && el.scrollWidth > el.clientWidth) {
-        const halfWidth = el.scrollWidth / 2;
-        const pxPerSec = Math.max(24, halfWidth / Math.max(10, scrollSpeed || 32));
-        el.scrollLeft += pxPerSec * dt;
-        if (el.scrollLeft >= halfWidth) {
-          el.scrollLeft -= halfWidth;
-        }
-      }
-      rafId = requestAnimationFrame(step);
+      if (!document.hidden) step(dt);
+      rafId = requestAnimationFrame(standaloneTick);
     };
-
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [shouldLoop, scrollSpeed, items.length]);
+    rafId = requestAnimationFrame(standaloneTick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("goldex:anim-recover", syncOnRecover);
+    };
+  }, [shouldLoop, scrollSpeed, items.length, lifecycle]);
 
   if (items.length <= 3) {
     return (

@@ -80,7 +80,14 @@ export default async function HomePage({
   const contactSec = homeMap["contact"];
 
   const marqueeStores = cms.stores.filter((s) => s.showInMarquee);
-  const storeTrack = [...marqueeStores, ...marqueeStores, ...marqueeStores];
+  // Build symmetric equal halves wide enough to cover up to 8K displays seamlessly
+  // without loop jumps (`translate3d(-50%)` shifts by exactly one complete half).
+  const repeatsPerHalf = marqueeStores.length > 0 ? Math.max(4, Math.ceil(36 / marqueeStores.length)) : 0;
+  const halfOne = Array.from({ length: repeatsPerHalf }, () => marqueeStores).flat();
+  const halfTwoSeed = [...marqueeStores].reverse();
+  const halfTwo = Array.from({ length: repeatsPerHalf }, () => halfTwoSeed).flat();
+  const storeRowOne = [...halfOne, ...halfOne];
+  const storeRowTwo = [...halfTwo, ...halfTwo];
 
   const publishedPlans = (cms.plans || []).filter((p) => p.published);
   const publishedFaqs = (cms.faqs || []).filter((f) => f.published);
@@ -249,34 +256,57 @@ export default async function HomePage({
         {/* 3. HOW IT WORKS */}
         <HowItWorksSection />
 
-        {/* 4. DIGITAL MUSIC STORE LOGO MARQUEE */}
+        {/* 4. DIGITAL MUSIC STORE DUAL OPPOSITE-DIRECTION MARQUEE */}
         {(!storesSec || storesSec.enabled !== false) && (
-          <div
+          <section
+            aria-label="Digital Music Store Distribution Partners"
+            data-testid="home-stores-marquee"
             className="py-14 overflow-hidden relative z-[3] border-y border-[#2A2A2E] text-center bg-[#0A0A0B]"
             style={{
               backgroundColor: storesSec?.bgColor || undefined,
               WebkitMaskImage:
-                "linear-gradient(to right, transparent, black 14%, black 86%, transparent)",
+                "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
               maskImage:
-                "linear-gradient(to right, transparent, black 14%, black 86%, transparent)",
+                "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
             }}
           >
-            <div className="marquee-track">
-              {storeTrack.map((store, idx) => (
-                <Image
-                  key={`${store.id}-${idx}`}
-                  src={store.logoUrl}
-                  alt={store.altText || store.name}
-                  title={store.name}
-                  width={150}
-                  height={44}
-                  loading="lazy"
-                  unoptimized={store.logoUrl.endsWith(".svg")}
-                  className="h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain transition-all duration-300 brightness-0 invert opacity-55 hover:brightness-100 hover:invert-0 hover:opacity-100 hover:scale-110 shrink-0"
-                />
-              ))}
+            <div className="space-y-6">
+              <div className="w-full overflow-hidden">
+                <div className="marquee-track" data-testid="stores-marquee-row-1">
+                  {storeRowOne.map((store, idx) => (
+                    <Image
+                      key={`r1-${store.id}-${idx}`}
+                      src={store.logoUrl}
+                      alt={store.altText || store.name}
+                      title={store.name}
+                      width={150}
+                      height={44}
+                      loading="lazy"
+                      unoptimized={store.logoUrl.endsWith(".svg")}
+                      className="h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain transition-all duration-300 brightness-0 invert opacity-55 hover:brightness-100 hover:invert-0 hover:opacity-100 hover:scale-110 shrink-0"
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="w-full overflow-hidden">
+                <div className="marquee-track-reverse" data-testid="stores-marquee-row-2">
+                  {storeRowTwo.map((store, idx) => (
+                    <Image
+                      key={`r2-${store.id}-${idx}`}
+                      src={store.logoUrl}
+                      alt={store.altText || store.name}
+                      title={store.name}
+                      width={150}
+                      height={44}
+                      loading="lazy"
+                      unoptimized={store.logoUrl.endsWith(".svg")}
+                      className="h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain transition-all duration-300 brightness-0 invert opacity-55 hover:brightness-100 hover:invert-0 hover:opacity-100 hover:scale-110 shrink-0"
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
-            <p className="text-[#A1A1AA] text-[13px] font-semibold mt-7 tracking-[2.5px] uppercase">
+            <p className="text-[#A1A1AA] text-[13px] font-semibold mt-8 tracking-[2.5px] uppercase">
               {storesSec?.subtitle ? (
                 storesSec.subtitle
               ) : (
@@ -286,7 +316,7 @@ export default async function HomePage({
                 </>
               )}
             </p>
-          </div>
+          </section>
         )}
 
         {/* 5. #GOLDEXREVOLUTION + INDIA / NEPAL / BANGLADESH MAPS */}
@@ -296,10 +326,11 @@ export default async function HomePage({
             style={revSec?.bgColor ? { backgroundColor: revSec.bgColor } : undefined}
           >
             <div
-              className="absolute top-1/2 left-0 -translate-y-1/2 w-[55%] h-[75%] pointer-events-none"
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  "radial-gradient(circle, rgba(245, 183, 10, 0.08) 0%, transparent 70%)",
+                  "radial-gradient(ellipse 65% 65% at 28% 50%, rgba(245, 183, 10, 0.09) 0%, transparent 72%)",
               }}
             />
             <div className="max-w-[1280px] mx-auto flex flex-col lg:flex-row items-center justify-between gap-10 lg:gap-12 relative">
@@ -345,10 +376,11 @@ export default async function HomePage({
             style={vevoSec?.bgColor ? { backgroundColor: vevoSec.bgColor } : undefined}
           >
             <div
-              className="absolute top-1/2 right-0 w-1/2 h-[70%] pointer-events-none blur-[80px] -translate-y-1/2"
+              aria-hidden="true"
+              className="absolute top-1/2 right-0 w-1/2 h-[70%] pointer-events-none -translate-y-1/2"
               style={{
                 background:
-                  "radial-gradient(circle, rgba(227, 0, 27, 0.09) 0%, transparent 70%)",
+                  "radial-gradient(circle, rgba(227, 0, 27, 0.14) 0%, transparent 68%)",
               }}
             />
             <div className="max-w-[1140px] mx-auto grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-10 lg:gap-12 items-center relative z-[1]">

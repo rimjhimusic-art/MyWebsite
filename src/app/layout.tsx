@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/ToastProvider";
 import { ChatWidget } from "@/components/ChatWidget";
 import { CookieBanner } from "@/components/CookieBanner";
 import { GlobalBubbleBackground } from "@/components/GlobalBubbleBackground";
+import { AnimationLifecycleProvider } from "@/components/AnimationLifecycle";
 import { getCmsSiteData } from "@/lib/cms";
 
 const outfit = Outfit({
@@ -98,12 +99,14 @@ export default function RootLayout({
         <link rel="stylesheet" href={HERO_EXTRA_GOOGLE_FONTS_HREF} />
       </head>
       <body className="antialiased bg-[#0f0f0f] text-white min-h-screen relative">
-        <GlobalBubbleBackground />
-        <ToastProvider>
-          {children}
-          <CookieBanner />
-          <ChatWidget />
-        </ToastProvider>
+        <AnimationLifecycleProvider>
+          <GlobalBubbleBackground />
+          <ToastProvider>
+            {children}
+            <CookieBanner />
+            <ChatWidget />
+          </ToastProvider>
+        </AnimationLifecycleProvider>
       </body>
     </html>
   );

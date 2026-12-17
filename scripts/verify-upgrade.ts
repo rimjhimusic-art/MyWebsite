@@ -268,6 +268,7 @@ async function main() {
       await page.locator('[data-testid="india-signal-arcs"]').waitFor({ state: "attached" });
       for (const tid of [
         "home-how-it-works",
+        "home-stores-marquee",
         "home-testimonials",
         "home-pricing-preview",
         "home-faq-section",
@@ -275,6 +276,24 @@ async function main() {
       ]) {
         await page.locator(`[data-testid="${tid}"]`).waitFor({ state: "attached" });
       }
+
+      const marqueeCheck = await page.evaluate(() => {
+        const r1 = document.querySelector('[data-testid="stores-marquee-row-1"]');
+        const r2 = document.querySelector('[data-testid="stores-marquee-row-2"]');
+        const r1Rect = r1?.getBoundingClientRect();
+        const r2Rect = r2?.getBoundingClientRect();
+        const diagHidden = document.querySelectorAll('[data-testid="goldex-anim-diagnostic-panel"]').length === 0;
+        return {
+          r1Anim: r1 ? getComputedStyle(r1).animationName : "",
+          r2Anim: r2 ? getComputedStyle(r2).animationName : "",
+          separated: Boolean(r1Rect && r2Rect && r2Rect.top >= r1Rect.bottom - 1),
+          diagHidden,
+        };
+      });
+      assert(marqueeCheck.r1Anim.includes("slideLeft"), `Expected row 1 marquee slideLeft, got ${marqueeCheck.r1Anim}`);
+      assert(marqueeCheck.r2Anim.includes("slideRight"), `Expected opposite row 2 marquee slideRight, got ${marqueeCheck.r2Anim}`);
+      assert(marqueeCheck.separated, `Expected two separated marquee rows without vertical stacking on ${vp.name}`);
+      assert(marqueeCheck.diagHidden, `Developer diagnostic panel must stay hidden on normal visitor URL on ${vp.name}`);
 
       const seoMetaCheck = await page.evaluate(() => {
         const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href") || "";
@@ -300,7 +319,8 @@ async function main() {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(160);
 
-      // Check NEW badge visibility & link navigation
+      // Check NEW badge visibility, header logo bubbles & symmetric centered mobile menu drawer
+      await page.locator('[data-testid="header-logo-bubbles"] .goldex-logo-particle').first().waitFor({ state: "attached" });
       if (vp.width >= 1024) {
         const navUpdatesLink = page.locator('header nav a[href="/updates"]');
         await navUpdatesLink.waitFor({ state: "visible" });
@@ -308,9 +328,18 @@ async function main() {
         assert(txt.toUpperCase().includes("NEW UPDATES") && txt.toUpperCase().includes("NEW"), `Missing NEW badge on desktop nav: ${txt}`);
       } else {
         await page.locator('[aria-label="Toggle navigation menu"]').click();
+        const mobDrawer = page.locator('[data-testid="mobile-nav-drawer"]');
+        await mobDrawer.waitFor({ state: "visible" });
+        const drawerCenterDiff = await mobDrawer.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const leftGap = r.left;
+          const rightGap = window.innerWidth - r.right;
+          return Math.abs(leftGap - rightGap);
+        });
+        assert(drawerCenterDiff <= 4, `Mobile nav drawer shifted sideways on ${vp.name} (gap diff=${drawerCenterDiff}px)`);
         const mobUpdatesLink = page.locator('header a[href="/updates"]').last();
         await mobUpdatesLink.waitFor({ state: "visible" });
-        await page.locator('[aria-label="Toggle navigation menu"]').click();
+        await page.locator('[aria-label="Close mobile menu"]').click();
       }
 
       // /updates page + Redesigned Clear 4-Edge Dissolve Hero (UPCOMING) + Neon Perimeter Subnav + Upcoming + Spotify + YouTube Modal
@@ -504,10 +533,10 @@ async function main() {
       await page.locator('[aria-label="Close video player"]').click();
 
       // /about & /brand
-      await page.goto(`${BASE_URL}/about`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/about`, { waitUntil: "domcontentloaded" });
       await page.locator('[data-testid="about-top-slider"]').waitFor({ state: "visible" });
       await page.locator("text=Our Leadership & Team").waitFor({ state: "visible" });
-      await page.goto(`${BASE_URL}/brand`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/brand`, { waitUntil: "domcontentloaded" });
       await page.locator('[data-testid="brand-videos-section"]').waitFor({ state: "visible" });
       await page.locator("text=Brand Managers").waitFor({ state: "visible" });
       await page.locator('[data-testid="brand-videos-section"] button').first().click();
@@ -517,6 +546,105 @@ async function main() {
       assert(errors.length === 0, `Page console errors on ${vp.name}: ${errors.join("; ")}`);
       await page.close();
       console.log(`[OK] Playwright responsive E2E passed on ${vp.name} (${vp.width}x${vp.height})`);
+    }
+
+    // 4K / 5K / 8K / Ultra-Wide + Windows Reduced-Motion Simulation + Lifecycle Recovery + Dev Diagnostic HUD
+    const hiResCases = [
+      { name: "4K-UHD", vp: { width: 3840, height: 2160 }, dpr: 2, rm: "no-preference" as const },
+      { name: "5K", vp: { width: 5120, height: 2880 }, dpr: 1.5, rm: "no-preference" as const },
+      { name: "8K-UHD", vp: { width: 7680, height: 4320 }, dpr: 2, rm: "no-preference" as const },
+      { name: "UltraWide-32:9", vp: { width: 5120, height: 1440 }, dpr: 1, rm: "no-preference" as const },
+      { name: "Win-ReducedMotion-4K", vp: { width: 3840, height: 2160 }, dpr: 1.5, rm: "reduce" as const },
+    ];
+
+    for (const hc of hiResCases) {
+      const ctx = await chrome.newContext({ viewport: hc.vp, deviceScaleFactor: hc.dpr, reducedMotion: hc.rm });
+      const hp = await ctx.newPage();
+      const hiResErrors: string[] = [];
+      hp.on("pageerror", (e) => hiResErrors.push(e.message));
+
+      await hp.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
+      await hp.waitForTimeout(900);
+
+      const homeHiStats = await hp.evaluate(() => {
+        const anims = document.getAnimations();
+        const running = anims.filter((a) => a.playState === "running").length;
+        const r1 = document.querySelector('[data-testid="stores-marquee-row-1"]');
+        const r2 = document.querySelector('[data-testid="stores-marquee-row-2"]');
+        const testTrack = document.querySelector('[data-testid="testimonials-marquee-track"]');
+        const eqBar = document.querySelector('[data-testid="release-equalizer-bars"] .goldex-eq-bar');
+        const logoParticle = document.querySelector('[data-testid="header-logo-bubbles"] .goldex-logo-particle');
+        const glassBody = document.querySelector('[data-testid="india-3d-glass-body"]');
+        const heroVideoCount = document.querySelectorAll("section video").length;
+        const bubbles = document.querySelector('[data-testid="global-live-bubbles"]');
+        const laserRoutes = ["laser-delhi", "laser-patna", "laser-kolkata", "laser-mumbai", "laser-bengaluru"]
+          .every((id) => Boolean(document.querySelector(`[data-testid="${id}"]`)));
+        return {
+          running,
+          bubblesDisplay: bubbles ? getComputedStyle(bubbles).display : "missing",
+          logoBubbleAnim: logoParticle ? getComputedStyle(logoParticle).animationName : "",
+          eqAnim: eqBar ? getComputedStyle(eqBar).animationName : "",
+          glassPresent: Boolean(glassBody),
+          laserRoutes,
+          heroVideoCount,
+          testAnim: testTrack ? getComputedStyle(testTrack).animationName : "",
+          r1Width: r1 ? r1.getBoundingClientRect().width : 0,
+          r2Width: r2 ? r2.getBoundingClientRect().width : 0,
+          r1Anim: r1 ? getComputedStyle(r1).animationName : "",
+          r2Anim: r2 ? getComputedStyle(r2).animationName : "",
+          overflowX: document.documentElement.scrollWidth > window.innerWidth + 2,
+        };
+      });
+
+      assert(homeHiStats.running >= 12, `Expected >=12 active animations on ${hc.name}, got ${homeHiStats.running}`);
+      assert(homeHiStats.bubblesDisplay !== "none", `Bubbles should remain graceful/visible on ${hc.name}`);
+      assert(homeHiStats.logoBubbleAnim.includes("goldexLogoParticleRise"), `Header logo bubble animation missing on ${hc.name}`);
+      assert(homeHiStats.eqAnim.includes("goldexEqualizer"), `Equalizer animation missing on ${hc.name}: ${homeHiStats.eqAnim}`);
+      assert(homeHiStats.glassPresent && homeHiStats.laserRoutes, `3D glass India map or laser routes missing on ${hc.name}`);
+      assert(homeHiStats.heroVideoCount >= 1, `Hero background video missing on desktop ${hc.name}`);
+      assert(homeHiStats.testAnim.includes("slideRight"), `Testimonials must move left-to-right (slideRight) on ${hc.name}, got ${homeHiStats.testAnim}`);
+      assert(homeHiStats.r1Width >= hc.vp.width && homeHiStats.r2Width >= hc.vp.width, `Expected marquee tracks >= viewport (${hc.vp.width}px) on ${hc.name}, got ${homeHiStats.r1Width} / ${homeHiStats.r2Width}`);
+      assert(homeHiStats.r1Anim.includes("slideLeft") && homeHiStats.r2Anim.includes("slideRight"), `Expected opposite marquee animations on ${hc.name}`);
+      assert(!homeHiStats.overflowX, `Horizontal overflow on / at ${hc.name}`);
+
+      // /updates 8K GPU texture cap & Spotify auto-scroll check
+      await hp.goto(`${BASE_URL}/updates`, { waitUntil: "domcontentloaded" });
+      await hp.waitForTimeout(800);
+      const updatesHiStats = await hp.evaluate(() => {
+        const rot = document.querySelector(".goldex-neon-nav-rotator") as HTMLElement | null;
+        const anims = document.getAnimations();
+        return {
+          rotW: rot ? rot.offsetWidth : 0,
+          rotH: rot ? rot.offsetHeight : 0,
+          running: anims.filter((a) => a.playState === "running").length,
+        };
+      });
+      assert(updatesHiStats.rotW <= 1850 && updatesHiStats.rotH <= 1850, `Expected bounded neon rotator <=1850px on ${hc.name}, got ${updatesHiStats.rotW}x${updatesHiStats.rotH}`);
+      assert(updatesHiStats.running >= 5, `Expected active /updates animations on ${hc.name}, got ${updatesHiStats.running}`);
+
+      const spTrack = hp.locator('[data-testid="spotify-carousel-scroll"]').first();
+      if (await spTrack.count()) {
+        const s1 = await spTrack.evaluate((el) => el.scrollLeft);
+        await hp.waitForTimeout(700);
+        const s2 = await spTrack.evaluate((el) => el.scrollLeft);
+        assert(s2 > s1, `Expected Spotify carousel scrollLeft advance on ${hc.name} (before=${s1}, after=${s2})`);
+      }
+
+      // Lifecycle recovery + Developer Diagnostic Mode check on 4K-UHD
+      if (hc.name === "4K-UHD") {
+        await hp.goto(`${BASE_URL}/?goldexDiag=1`, { waitUntil: "domcontentloaded" });
+        const diagPanel = hp.locator('[data-testid="goldex-anim-diagnostic-panel"]');
+        await diagPanel.waitFor({ state: "visible", timeout: 5000 });
+        await hp.getByRole("button", { name: "Recover" }).click();
+        await hp.waitForTimeout(300);
+        const diagText = await diagPanel.innerText();
+        assert(diagText.includes("3840x2160") && diagText.includes("2x"), `Expected 3840x2160 @ 2x in diagnostic HUD: ${diagText}`);
+        await hp.getByRole("button", { name: "Hide" }).click();
+      }
+
+      assert(hiResErrors.length === 0, `Errors on ${hc.name}: ${hiResErrors.join("; ")}`);
+      await ctx.close();
+      console.log(`[OK] High-res & Reduced-Motion simulation passed on ${hc.name} (${hc.vp.width}x${hc.vp.height} @ ${hc.dpr}x, rm=${hc.rm})`);
     }
 
     // Authenticated Super Admin UI check (/admin/cms & /admin/updates)

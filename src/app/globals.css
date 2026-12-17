@@ -207,78 +207,112 @@ body {
 }
 
 @keyframes slideLeft {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes slideRight {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
 }
 
 .marquee-track {
   display: flex;
   align-items: center;
   gap: 5rem;
+  padding-right: 5rem;
   width: max-content;
-  animation: slideLeft 40s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: slideLeft 48s linear infinite;
 }
 .marquee-track:hover {
   animation-play-state: paused;
 }
 
+.marquee-track-reverse {
+  display: flex;
+  align-items: center;
+  gap: 5rem;
+  padding-right: 5rem;
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: slideRight 52s linear infinite;
+}
+.marquee-track-reverse:hover {
+  animation-play-state: paused;
+}
+
 .artist-marquee-track {
+  will-change: transform;
+  backface-visibility: hidden;
   animation: slideLeft 34s linear infinite;
+}
+.artist-marquee-track-reverse {
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: slideRight 44s linear infinite;
 }
 .artist-marquee-paused {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
-  .artist-marquee-track,
+  /* Respect reduced-motion without freezing the visual brand experience:
+     disable heavy scale/bounce/tilt/parallax while retaining slow, calm ambient motion & glow. */
   .marquee-track,
-  .goldex-bubble,
-  .goldex-logo-particle,
-  .goldex-mailbox-float {
+  .marquee-track-reverse {
+    animation-duration: 96s !important;
+  }
+  .artist-marquee-track,
+  .artist-marquee-track-reverse,
+  .slider-track {
+    animation-duration: 84s !important;
+  }
+  .goldex-bubble {
+    animation-duration: 44s !important;
+  }
+  .goldex-logo-particle {
+    animation-duration: 6s !important;
+  }
+  .goldex-eq-bar {
+    animation-name: goldexEqualizerCalm !important;
+    animation-duration: 4s !important;
+  }
+  .goldex-glass-float {
     animation: none !important;
   }
-  .goldex-new-badge-pulse {
-    animation: none !important;
-  }
-  .goldex-red-hero-glow {
-    animation: none !important;
-  }
-  .goldex-red-attention-btn {
-    animation: none !important;
+  .goldex-glass-sheen {
+    animation-duration: 14s !important;
   }
   .goldex-neon-nav-rotator {
-    animation: none !important;
+    animation-duration: 14s !important;
   }
-  .goldex-upcoming-breath,
-  .goldex-upcoming-color,
-  .goldex-upcoming-dot-1,
-  .goldex-upcoming-dot-2,
-  .goldex-upcoming-dot-3,
-  .goldex-upcoming-letter {
-    animation: none !important;
-    transition: none !important;
-    transform: none !important;
-  }
-  .goldex-hero-bg-photo,
-  .goldex-hero-dark-overlay {
-    transition: none !important;
-  }
-  .goldex-ken-burns,
+  .goldex-red-hero-glow,
+  .goldex-new-badge-pulse,
   .goldex-word-shimmer,
   .goldex-gold-pulse-cta,
-  .goldex-vevo-float-card,
   .goldex-signal-arc,
-  .goldex-chat-bounce,
   .cm-dot::after {
+    animation-duration: 8s !important;
+  }
+  .goldex-upcoming-letter,
+  .goldex-ken-burns,
+  .goldex-vevo-float-card,
+  .goldex-mailbox-float,
+  .goldex-chat-bounce {
     animation: none !important;
     transform: none !important;
   }
-  .goldex-custom-cursor {
-    display: none !important;
+  .goldex-upcoming-breath {
+    animation-duration: 24s !important;
   }
+  .goldex-hero-bg-photo,
+  .goldex-hero-dark-overlay,
   .spotify-update-card {
-    transition: none !important;
+    transition-duration: 250ms !important;
   }
-  .goldex-bubbles-layer {
+  .goldex-custom-cursor {
     display: none !important;
   }
 }
@@ -646,8 +680,9 @@ body {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(1600px, 160vw);
-  height: max(1600px, 160vw);
+  /* Cover nav perimeter diagonal safely without overflowing 4K/8K GPU max-texture limits */
+  width: clamp(720px, 145%, 1680px);
+  aspect-ratio: 1 / 1;
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
@@ -659,6 +694,8 @@ body {
     rgba(248, 113, 113, 0.95) 350deg,
     transparent 360deg
   );
+  transform-origin: center center;
+  backface-visibility: hidden;
   animation: goldexNeonPerimeterSpin 5.5s linear infinite;
   will-change: transform;
 }
@@ -758,6 +795,7 @@ body {
   bottom: 0;
   border-radius: 9999px;
   pointer-events: none;
+  backface-visibility: hidden;
   will-change: transform, opacity;
   animation-name: goldexBubbleRise;
   animation-timing-function: linear;
@@ -767,19 +805,16 @@ body {
 .goldex-bubble--gold {
   background: radial-gradient(circle at 32% 30%, rgba(253, 230, 138, 0.72), rgba(245, 158, 11, 0.18) 65%, transparent 100%);
   border: 1px solid rgba(251, 191, 36, 0.35);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.14);
 }
 
 .goldex-bubble--silver {
   background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.65), rgba(148, 163, 184, 0.16) 65%, transparent 100%);
   border: 1px solid rgba(203, 213, 225, 0.32);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.08);
 }
 
 .goldex-bubble--blue {
   background: radial-gradient(circle at 32% 30%, rgba(191, 219, 254, 0.65), rgba(59, 130, 246, 0.18) 65%, transparent 100%);
   border: 1px solid rgba(96, 165, 250, 0.32);
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.12);
 }
 
 @keyframes goldexLogoParticleRise {
@@ -816,7 +851,76 @@ body {
   scrollbar-width: none;
 }
 
-/* --- INDIA MAP & STATS --- */
+@keyframes goldexEqualizerWave {
+  0%, 100% {
+    transform: scaleY(0.42);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes goldexEqualizerCalm {
+  0%, 100% {
+    transform: scaleY(0.75);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scaleY(0.95);
+    opacity: 0.9;
+  }
+}
+
+.goldex-eq-bar {
+  transform-origin: bottom;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation-name: goldexEqualizerWave;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes goldexGlassFloat {
+  0%, 100% {
+    transform: translate3d(0, -4px, 0);
+  }
+  50% {
+    transform: translate3d(0, 5px, 0);
+  }
+}
+
+.goldex-glass-float {
+  animation: goldexGlassFloat 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes goldexGlassSheenSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-24deg);
+  }
+  65%, 100% {
+    transform: translate3d(220%, 0, 0) skewX(-24deg);
+  }
+}
+
+.goldex-glass-sheen {
+  position: absolute;
+  inset: -20% 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(186, 230, 253, 0.08) 35%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(245, 183, 10, 0.14) 65%,
+    transparent 100%
+  );
+  animation: goldexGlassSheenSweep 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* --- INDIA 3D GLASS MAP & GEO-SYNCED LASER MARKERS --- */
 .map-visual-wrapper {
   flex: 1;
   position: relative;
@@ -832,17 +936,17 @@ body {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  opacity: 0.8;
-  filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(255, 255, 255, 0.2));
+  opacity: 0.34;
+  filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(125, 211, 252, 0.42)) drop-shadow(0 0 2px rgba(245, 183, 10, 0.45));
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .city-marker {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   z-index: 5;
   transform: translate(-50%, -50%);
 }
@@ -854,6 +958,21 @@ body {
   border-radius: 50%;
   box-shadow: 0 0 10px rgba(245, 183, 10, 0.75);
   position: relative;
+  transition: transform 240ms ease, box-shadow 240ms ease;
+}
+
+.city-marker-hit .cm-dot {
+  background: #FEF9C3;
+  transform: scale(1.38);
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.95), 0 0 32px rgba(245, 183, 10, 0.75);
+}
+
+.city-marker-origin .cm-dot {
+  width: 11px;
+  height: 11px;
+  background: #FEF08A;
+  border: 2px solid #ef4444;
+  box-shadow: 0 0 18px rgba(245, 183, 10, 0.95);
 }
 
 .cm-dot::after {
@@ -879,17 +998,18 @@ body {
   font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.98);
   letter-spacing: 0.4px;
   white-space: nowrap;
 }
 
-#city-delhi { top: 29%; left: 41%; flex-direction: row-reverse; }
-#city-patna { top: 40%; left: 59%; }
-#city-assam { top: 36%; left: 83%; }
-#city-kolkata { top: 51%; left: 70%; }
-#city-mumbai { top: 60%; left: 30%; flex-direction: row-reverse; }
-#city-bengaluru { top: 80%; left: 43%; flex-direction: row-reverse; }
+/* Exact geographic marker coords aligned 1:1 with in.svg viewBox 1000x1000 */
+#city-delhi { top: 32.1%; left: 34.4%; flex-direction: row-reverse; }
+#city-patna { top: 40.5%; left: 57.6%; flex-direction: row; }
+#city-assam { top: 39.8%; left: 75.6%; flex-direction: row; }
+#city-kolkata { top: 50.5%; left: 64.8%; flex-direction: row-reverse; }
+#city-mumbai { top: 61.6%; left: 23.6%; flex-direction: row-reverse; }
+#city-bengaluru { top: 78.2%; left: 35.6%; flex-direction: row-reverse; }
 
 #city-delhi .cm-dot::after { animation-delay: 0.2s; }
 #city-patna .cm-dot::after { animation-delay: 0.55s; }
@@ -927,7 +1047,8 @@ body {
 .sb-4 { bottom: 10%; right: -5%; }
 
 @media (max-width: 900px) {
-  .marquee-track { gap: 3rem; }
+  .marquee-track,
+  .marquee-track-reverse { gap: 3rem; padding-right: 3rem; }
   .map-visual-wrapper {
     max-width: 390px;
     margin: 0 auto;
@@ -942,10 +1063,13 @@ body {
     margin: 0 auto;
     display: block;
   }
-  .sb-1 { top: 6%; left: 2%; }
-  .sb-2 { top: 6%; right: 2%; }
-  .sb-3 { bottom: 8%; left: 2%; }
-  .sb-4 { bottom: 6%; right: 2%; }
+  .sb-1 { top: 4%; left: 1%; }
+  .sb-2 { top: 4%; right: 1%; }
+  .sb-3 { bottom: 3%; left: 0%; }
+  .sb-4 { bottom: 3%; right: 1%; }
+  .stat-bubble { min-width: 78px; }
+  .sb-number { font-size: 1.55rem; }
+  .cm-label { font-size: 11px; }
 }
 
 /* --- ABOUT PAGE RIBBON & DUAL SLIDER --- */
