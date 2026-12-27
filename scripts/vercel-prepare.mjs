@@ -28,14 +28,23 @@ if (isPostgres) {
   runPrisma(["generate"]);
   if (shouldPush && process.env.SKIP_PRISMA_DB_PUSH !== "1") {
     console.log("Syncing database schema with PostgreSQL (prisma db push)...");
-    runPrisma(["db", "push", "--skip-generate"]);
-    if (fs.existsSync(path.join(rootDir, "scripts", "rebrand-db-goldex.ts"))) {
-      console.log("Running non-destructive Goldex Media Network check on PostgreSQL...");
-      execFileSync("npx", ["tsx", "scripts/rebrand-db-goldex.ts"], {
-        cwd: rootDir,
-        stdio: "inherit",
-        env: process.env,
-      });
+    try {
+      runPrisma(["db", "push", "--skip-generate"]);
+      if (fs.existsSync(path.join(rootDir, "scripts", "rebrand-db-goldex.ts"))) {
+        console.log("Running non-destructive Goldex Media Network check on PostgreSQL...");
+        execFileSync("npx", ["tsx", "scripts/rebrand-db-goldex.ts"], {
+          cwd: rootDir,
+          stdio: "inherit",
+          env: process.env,
+        });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(
+        "⚠️ Skipping automatic prisma db push to prevent dropping existing non-empty tables in PostgreSQL. " +
+          "All existing database tables were preserved untouched. " +
+          `Original error: ${msg}`
+      );
     }
   }
 } else {

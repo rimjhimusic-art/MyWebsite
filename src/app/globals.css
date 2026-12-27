@@ -254,7 +254,7 @@ body {
   will-change: transform;
   backface-visibility: hidden;
   transform: translate3d(-50%, 0, 0);
-  animation: slideRight 135s linear infinite;
+  animation: slideRight 136.4s linear infinite;
   animation-play-state: running;
 }
 

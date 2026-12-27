@@ -300,12 +300,24 @@ export default async function HomePage({
                 })}
               </div>
             </div>
-            <p className="text-[var(--gold)] text-[13px] font-semibold mt-8 tracking-[2.5px] uppercase">
-              {storesSec?.subtitle ? (
+            <p className="text-white text-[13px] font-semibold mt-8 tracking-[2.5px] uppercase">
+              {storesSec?.subtitle && storesSec.subtitle.includes("150+") ? (
+                (() => {
+                  const [before, ...rest] = storesSec.subtitle.split("150+");
+                  return (
+                    <>
+                      {before}
+                      <span className="text-[var(--gold)] font-extrabold">150+</span>
+                      {rest.join("150+")}
+                    </>
+                  );
+                })()
+              ) : storesSec?.subtitle ? (
                 storesSec.subtitle
               ) : (
                 <>
-                  and <span className="font-extrabold">150+</span> Digital Stores Available
+                  and <span className="text-[var(--gold)] font-extrabold">150+</span> Digital
+                  Stores Available
                 </>
               )}
             </p>
