@@ -269,28 +269,43 @@ export default async function HomePage({
           >
             <div className="w-full overflow-hidden">
               <div className="marquee-track-single" data-testid="stores-marquee-row-1">
-                {storeRowSingle.map((store, idx) => (
-                  <Image
-                    key={`r1-${store.id}-${idx}`}
-                    src={store.logoUrl}
-                    alt={store.altText || store.name}
-                    title={store.name}
-                    width={150}
-                    height={44}
-                    loading="eager"
-                    unoptimized={store.logoUrl.endsWith(".svg")}
-                    className="store-logo-img h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain shrink-0"
-                  />
-                ))}
+                {storeRowSingle.map((store, idx) => {
+                  const normalizedUrl = store.logoUrl.trim();
+                  const displayLogoUrl =
+                    normalizedUrl === "/ref/stores/jiosaavn.png"
+                      ? "/ref/stores/jiosaavn-dark.png"
+                      : normalizedUrl === "/ref/stores/amazon.png"
+                      ? "/ref/stores/amazon-dark.png"
+                      : normalizedUrl === "/ref/stores/wynk.png"
+                      ? "/ref/stores/wynk-dark.png"
+                      : normalizedUrl;
+                  const isMonochromeDark =
+                    normalizedUrl === "/ref/stores/apple.png" ||
+                    store.slug === "apple-music";
+                  return (
+                    <Image
+                      key={`r1-${store.id}-${idx}`}
+                      src={displayLogoUrl}
+                      alt={store.altText || store.name}
+                      title={store.name}
+                      width={150}
+                      height={44}
+                      loading="eager"
+                      unoptimized={displayLogoUrl.endsWith(".svg")}
+                      className={`store-logo-img h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain shrink-0 ${
+                        isMonochromeDark ? "store-logo-mono" : ""
+                      }`}
+                    />
+                  );
+                })}
               </div>
             </div>
-            <p className="text-[#A1A1AA] text-[13px] font-semibold mt-8 tracking-[2.5px] uppercase">
+            <p className="text-[var(--gold)] text-[13px] font-semibold mt-8 tracking-[2.5px] uppercase">
               {storesSec?.subtitle ? (
                 storesSec.subtitle
               ) : (
                 <>
-                  and <span className="text-[#F5B70A] font-extrabold">150+</span> Digital
-                  Stores Available
+                  and <span className="font-extrabold">150+</span> Digital Stores Available
                 </>
               )}
             </p>

@@ -302,7 +302,7 @@ export function TestimonialsSection() {
       >
         <div
           data-testid="testimonials-marquee-track"
-          className={`flex gap-6 pr-6 w-max artist-marquee-track-reverse ${
+          className={`flex gap-6 pr-6 w-max testimonials-marquee-track ${
             paused ? "artist-marquee-paused" : ""
           }`}
         >
