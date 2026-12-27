@@ -5,7 +5,6 @@ import {
   MotionConfig,
   animate,
   motion,
-  useInView,
   useMotionValue,
   useReducedMotion,
   useScroll,
@@ -116,13 +115,13 @@ export function HeroParallaxWrap({
     target: ref,
     offset: ["start start", "end start"],
   });
-  // Subtle 0.3x parallax translation on scroll
-  const y = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
+  // Subtle parallax translation with overscan so no empty top gap appears on any resolution
+  const y = useTransform(scrollYProgress, [0, 1], ["0%", "10%"]);
 
   return (
     <div ref={ref} className={className}>
       <motion.div
-        className="h-full w-full"
+        className="relative -top-[5%] h-[112%] w-full"
         style={prefersReduced ? undefined : { y }}
       >
         {children}
@@ -353,32 +352,88 @@ export function CountUpNumber({
 }) {
   const prefersReduced = useSafeReducedMotion();
   const ref = useRef<HTMLSpanElement | null>(null);
-  const inView = useInView(ref, { once: true, amount: "some" });
+  const hasAnimatedRef = useRef(false);
+  const controlsRef = useRef<{ stop: () => void } | null>(null);
   const parsed = React.useMemo(() => parseMetricDisplay(value), [value]);
   const [rendered, setRendered] = useState(value);
 
   useEffect(() => {
-    if (!parsed || !inView) {
+    hasAnimatedRef.current = false;
+    setRendered(value);
+  }, [value]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !parsed) {
       setRendered(value);
       return;
     }
-    const decimals = String(parsed.target).includes(".")
-      ? String(parsed.target).split(".")[1]?.length || 0
-      : 0;
-    const controls = animate(0, parsed.target, {
-      duration: prefersReduced ? 0.7 : duration,
-      ease: GOLDEX_EASE,
-      onUpdate(latest) {
-        const formatted =
-          decimals > 0 ? latest.toFixed(decimals) : Math.round(latest).toString();
-        setRendered(`${parsed.prefix}${formatted}${parsed.suffix}`);
-      },
-      onComplete() {
+
+    const startAnimation = () => {
+      if (hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+
+      if (parsed.target === 0) {
         setRendered(value);
-      },
-    });
-    return () => controls.stop();
-  }, [inView, prefersReduced, value, duration, parsed]);
+        return;
+      }
+
+      const decimals = String(parsed.target).includes(".")
+        ? String(parsed.target).split(".")[1]?.length || 0
+        : 0;
+
+      controlsRef.current?.stop();
+      controlsRef.current = animate(0, parsed.target, {
+        duration: prefersReduced ? 0.7 : duration,
+        ease: GOLDEX_EASE,
+        onUpdate(latest) {
+          const formatted =
+            decimals > 0 ? latest.toFixed(decimals) : Math.round(latest).toString();
+          setRendered(`${parsed.prefix}${formatted}${parsed.suffix}`);
+        },
+        onComplete() {
+          setRendered(value);
+        },
+      });
+    };
+
+    const checkInViewport = () => {
+      if (hasAnimatedRef.current || !ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      if (vh > 0 && rect.top < vh && rect.bottom > 0 && rect.left < vw && rect.right > 0) {
+        startAnimation();
+      }
+    };
+
+    let obs: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      obs = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            startAnimation();
+            obs?.disconnect();
+          }
+        },
+        { threshold: 0.01, rootMargin: "0px" }
+      );
+      obs.observe(el);
+    }
+
+    // Immediate check for elements already visible on tall 4K/8K screens
+    const rafId = requestAnimationFrame(checkInViewport);
+    window.addEventListener("resize", checkInViewport, { passive: true });
+    window.addEventListener("goldex:anim-recover", checkInViewport);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      obs?.disconnect();
+      controlsRef.current?.stop();
+      window.removeEventListener("resize", checkInViewport);
+      window.removeEventListener("goldex:anim-recover", checkInViewport);
+    };
+  }, [prefersReduced, value, duration, parsed]);
 
   return (
     <span ref={ref} className={className}>

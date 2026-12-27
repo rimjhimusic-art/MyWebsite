@@ -96,6 +96,7 @@ export function BrandClient({
   );
   const [bmIndex, setBmIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
+  const [sliderPaused, setSliderPaused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [activeVideo, setActiveVideo] = useState<BrandVideoItem | null>(null);
@@ -116,16 +117,18 @@ export function BrandClient({
   }, []);
 
   useEffect(() => {
-    if (safeCreators.length <= 1) return;
+    if (safeCreators.length <= 1 || sliderPaused) return;
     const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setCurrentIndex((prev) => (prev + 1) % safeCreators.length);
     }, 5000);
     return () => clearInterval(t);
-  }, [safeCreators.length]);
+  }, [safeCreators.length, sliderPaused]);
 
   useEffect(() => {
     if (rightImages.length <= 1) return;
     const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setBmIndex((prev) => (prev + 1) % rightImages.length);
     }, 5000);
     return () => clearInterval(t);
@@ -176,14 +179,14 @@ export function BrandClient({
   const activeCreator = safeCreators[safeIndex];
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white relative">
+    <div className="min-h-screen bg-[#050505] text-white relative overflow-x-hidden">
       {activeCreator && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-0 overflow-hidden pointer-events-none flex items-center justify-center"
+          className="fixed inset-0 z-0 overflow-hidden pointer-events-none"
         >
           <div
-            className="w-[720px] h-[720px] max-w-none bg-cover bg-center transition-all duration-500 scale-[2.4]"
+            className="w-full h-full bg-cover bg-center transition-all duration-500 scale-[1.15]"
             style={{
               backgroundImage: `url('${activeCreator.imageUrl}')`,
               filter: "blur(36px) brightness(0.32)",
@@ -206,7 +209,11 @@ export function BrandClient({
       />
 
       {/* INFLUENCER SLIDER STAGE */}
-      <div className="w-full h-screen flex items-center overflow-hidden relative z-10">
+      <div
+        className="w-full h-screen min-h-[560px] flex items-center overflow-hidden relative z-10"
+        onMouseEnter={() => setSliderPaused(true)}
+        onMouseLeave={() => setSliderPaused(false)}
+      >
         <button
           type="button"
           onClick={() => move(-1)}
@@ -270,20 +277,20 @@ export function BrandClient({
                   />
                 )}
                 <div
-                  className={`absolute bottom-0 left-0 w-full h-[180px] flex flex-col justify-end p-[25px] transition-all duration-500 ${
+                  className={`absolute bottom-0 left-0 w-full min-h-[190px] max-h-[80%] flex flex-col justify-end p-[20px] sm:p-[24px] transition-all duration-500 ${
                     isActive
                       ? "opacity-100 translate-y-0"
                       : "opacity-0 translate-y-5"
                   }`}
                   style={{
-                    background: "linear-gradient(to top, #000 10%, transparent)",
+                    background: "linear-gradient(to top, #000 18%, rgba(0,0,0,0.68) 62%, transparent)",
                   }}
                 >
                   <div
-                    className={`rounded-full border-[#3b82f6] overflow-hidden absolute shadow-lg transition-all duration-500 ${
+                    className={`rounded-full border-[#3b82f6] overflow-hidden shadow-lg transition-all duration-500 shrink-0 mx-auto mb-3 ${
                       isActive
-                        ? "w-[85px] h-[85px] border-[3px] left-1/2 -translate-x-1/2 bottom-[90px]"
-                        : "w-[50px] h-[50px] border-2 left-[25px] bottom-[85px]"
+                        ? "w-[74px] h-[74px] sm:w-[82px] sm:h-[82px] border-[3px]"
+                        : "w-[50px] h-[50px] border-2"
                     }`}
                   >
                     <img
@@ -292,7 +299,7 @@ export function BrandClient({
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="text-center mt-auto">
+                  <div className="text-center">
                     <h2 className="text-[1.3rem] font-extrabold text-white">
                       {item.name}
                     </h2>
@@ -517,8 +524,8 @@ export function BrandClient({
           </div>
 
           <div
-            className="relative w-full h-[460px] sm:h-[600px] rounded-[20px] bg-black overflow-hidden"
-            style={{ boxShadow: "25px 25px 0px #faccc5" }}
+            className="relative w-full h-[clamp(400px,58vh,640px)] rounded-[20px] bg-black overflow-hidden"
+            style={{ boxShadow: "clamp(12px, 1.5vw, 25px) clamp(12px, 1.5vw, 25px) 0px #faccc5" }}
           >
             {rightImages.map((src, idx) => (
               <img

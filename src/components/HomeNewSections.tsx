@@ -296,7 +296,7 @@ export function TestimonialsSection() {
       </div>
 
       <div
-        className="w-full overflow-hidden"
+        className="testimonials-marquee-zone w-full overflow-hidden"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
@@ -306,14 +306,9 @@ export function TestimonialsSection() {
             paused ? "artist-marquee-paused" : ""
           }`}
         >
-          {[
-            ...ARTIST_TESTIMONIALS,
-            ...ARTIST_TESTIMONIALS,
-            ...ARTIST_TESTIMONIALS,
-            ...ARTIST_TESTIMONIALS,
-            ...ARTIST_TESTIMONIALS,
-            ...ARTIST_TESTIMONIALS,
-          ].map((t, i) => (
+          {Array.from({ length: 10 }, () => ARTIST_TESTIMONIALS)
+            .flat()
+            .map((t, i) => (
             <article
               key={`${t.name}-${i}`}
               className="w-[82vw] max-w-[380px] shrink-0 rounded-2xl border border-[#2A2A2E] bg-[#141416] p-7 flex flex-col justify-between shadow-[0_14px_32px_rgba(0,0,0,0.3)] hover:border-[#F5B70A]/60 transition-colors"

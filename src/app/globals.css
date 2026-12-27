@@ -244,6 +244,40 @@ body {
   animation-play-state: paused;
 }
 
+/* Single seamless LEFT-TO-RIGHT OTT digital stores marquee */
+.marquee-track-single {
+  display: flex;
+  align-items: center;
+  gap: clamp(3rem, 4vw, 5.5rem);
+  padding-right: clamp(3rem, 4vw, 5.5rem);
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translate3d(-50%, 0, 0);
+  animation: slideRight 78s linear infinite;
+  animation-play-state: running;
+}
+
+.stores-marquee-zone:hover .marquee-track-single {
+  animation-play-state: paused;
+}
+
+.store-logo-img {
+  filter: brightness(0) invert(1);
+  opacity: 0.58;
+  transition: filter 300ms ease, opacity 300ms ease, transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: filter, opacity, transform;
+}
+
+.stores-marquee-zone:hover .store-logo-img {
+  filter: brightness(1) invert(0) drop-shadow(0 0 1px rgba(255, 255, 255, 0.55));
+  opacity: 1;
+}
+
+.store-logo-img:hover {
+  transform: scale(1.1);
+}
+
 .artist-marquee-track {
   will-change: transform;
   backface-visibility: hidden;
@@ -254,6 +288,7 @@ body {
   backface-visibility: hidden;
   animation: slideRight 44s linear infinite;
 }
+.testimonials-marquee-zone:hover .artist-marquee-track-reverse,
 .artist-marquee-paused {
   animation-play-state: paused;
 }
@@ -263,6 +298,9 @@ body {
   .marquee-track,
   .marquee-track-reverse {
     animation-duration: 96s !important;
+  }
+  .marquee-track-single {
+    animation-duration: 120s !important;
   }
   .artist-marquee-track,
   .artist-marquee-track-reverse,
@@ -925,11 +963,12 @@ body {
   flex: 1;
   position: relative;
   width: 100%;
-  max-width: 550px;
+  max-width: min(550px, 100%);
   aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
 }
 
 .india-map-base {
@@ -1007,6 +1046,7 @@ body {
 #city-delhi { top: 32.1%; left: 34.4%; flex-direction: row-reverse; }
 #city-patna { top: 40.5%; left: 57.6%; flex-direction: row; }
 #city-assam { top: 39.8%; left: 75.6%; flex-direction: row; }
+#city-assam .cm-label { color: var(--gold); }
 #city-kolkata { top: 50.5%; left: 64.8%; flex-direction: row-reverse; }
 #city-mumbai { top: 61.6%; left: 23.6%; flex-direction: row-reverse; }
 #city-bengaluru { top: 78.2%; left: 35.6%; flex-direction: row-reverse; }

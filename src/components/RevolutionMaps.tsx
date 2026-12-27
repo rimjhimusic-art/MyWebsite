@@ -83,6 +83,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
 
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [arrivedCity, setArrivedCity] = useState<Record<string, boolean>>({});
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const pathRefs = useRef<Array<SVGPathElement | null>>([]);
   const beamTailRefs = useRef<Array<SVGPathElement | null>>([]);
   const headCoreRefs = useRef<Array<SVGCircleElement | null>>([]);
@@ -94,15 +95,26 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
   useEffect(() => {
     const unregisterEffect = lifecycle?.registerEffect("india-3d-glass-laser-map");
 
-    // Measure SVG route lengths once ready
+    // Measure SVG route lengths once ready and whenever container resizes across displays
     const measureLengths = () => {
       lengthsRef.current = LASER_ROUTES.map((_, idx) => {
         const p = pathRefs.current[idx];
-        return p ? p.getTotalLength() : 0;
+        if (!p) return 0;
+        try {
+          return p.getTotalLength();
+        } catch {
+          return 0;
+        }
       });
     };
     measureLengths();
     window.addEventListener("goldex:anim-recover", measureLengths);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && stageRef.current) {
+      ro = new ResizeObserver(() => measureLengths());
+      ro.observe(stageRef.current);
+    }
 
     const step = (dt: number) => {
       clockRef.current += dt;
@@ -118,7 +130,11 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
 
         let len = lengthsRef.current[idx] || 0;
         if (len <= 0) {
-          len = pathEl.getTotalLength();
+          try {
+            len = pathEl.getTotalLength();
+          } catch {
+            len = 0;
+          }
           lengthsRef.current[idx] = len;
         }
         if (len <= 0) return;
@@ -132,10 +148,15 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
         const pt = pathEl.getPointAtLength(travelT * len);
         const tailLen = len * 0.22;
         const currentPos = travelT * len;
+        const dashArrayVal = `${tailLen.toFixed(1)} ${(len + tailLen).toFixed(1)}`;
+        const dashOffsetVal = `${(tailLen - currentPos).toFixed(1)}`;
+        const tailOpacity = rawT < 0.86 ? "0.95" : `${Math.max(0, (1 - rawT) / 0.14).toFixed(2)}`;
         if (tailEl) {
-          tailEl.style.strokeDasharray = `${tailLen.toFixed(1)} ${(len + tailLen).toFixed(1)}`;
-          tailEl.style.strokeDashoffset = `${(tailLen - currentPos).toFixed(1)}`;
-          tailEl.style.opacity = rawT < 0.86 ? "0.95" : `${Math.max(0, (1 - rawT) / 0.14).toFixed(2)}`;
+          tailEl.setAttribute("stroke-dasharray", dashArrayVal);
+          tailEl.setAttribute("stroke-dashoffset", dashOffsetVal);
+          tailEl.style.strokeDasharray = dashArrayVal;
+          tailEl.style.strokeDashoffset = dashOffsetVal;
+          tailEl.style.opacity = tailOpacity;
         }
 
         const headOpacity = rawT < 0.84 ? "1" : `${Math.max(0, (1 - rawT) / 0.16).toFixed(2)}`;
@@ -183,6 +204,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
       unregisterEffect?.();
       unregisterLoop?.();
       if (standaloneRaf) cancelAnimationFrame(standaloneRaf);
+      ro?.disconnect();
       window.removeEventListener("goldex:anim-recover", measureLengths);
     };
   }, [lifecycle, prefersReduced]);
@@ -211,6 +233,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
     >
       {/* 3D FUTURISTIC GLASS INDIA MAP + ASSAM GAMUSA ORIGIN + NEON LASER ROUTES */}
       <div
+        ref={stageRef}
         className="map-visual-wrapper goldex-glass-map-stage"
         data-testid="india-map-panel"
         onPointerMove={handleStagePointerMove}
@@ -226,15 +249,16 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
           }}
         />
 
-        {/* Restrained 3D Floating & Perspective Stage */}
-        <div
-          data-testid="india-3d-glass-body"
-          className="goldex-glass-float relative w-full h-full"
-          style={{
-            transform: `perspective(1200px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-            transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
-          }}
-        >
+        {/* Restrained 3D Floating & Perspective Stage (outer float + inner tilt so transforms compose cleanly) */}
+        <div className="goldex-glass-float relative w-full h-full">
+          <div
+            data-testid="india-3d-glass-body"
+            className="relative w-full h-full"
+            style={{
+              transform: `perspective(1200px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+          >
           {/* Layer 1: Extruded 3D Depth Shadow Slice for dimensional glass thickness */}
           <img
             src={mapSvgUrl}
@@ -278,7 +302,8 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
             preserveAspectRatio="xMidYMid meet"
             aria-hidden="true"
             data-testid="assam-gamusa-overlay"
-            className="absolute inset-0 w-full h-full pointer-events-none z-[3]"
+            className="absolute inset-0 w-full h-full pointer-events-none z-[3] overflow-visible"
+            style={{ transform: "translateZ(0)" }}
           >
             <defs>
               <clipPath id="goldex-assam-clip">
@@ -449,7 +474,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
           </div>
           <div className="city-marker city-marker-origin" id="city-assam">
             <div className="cm-dot" />
-            <span className="cm-label bg-[#0A0A0B]/90 border border-[#F5B70A]/45 px-2 py-0.5 rounded text-[#F5B70A]">
+            <span className="cm-label text-[#F5B70A]">
               Assam
             </span>
           </div>
@@ -473,6 +498,7 @@ export function RevolutionMaps({ mediaUrl }: { mediaUrl?: string | null }) {
           >
             <span className="cm-label">Bengaluru</span>
             <div className="cm-dot" />
+          </div>
           </div>
         </div>
 

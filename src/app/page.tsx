@@ -80,14 +80,11 @@ export default async function HomePage({
   const contactSec = homeMap["contact"];
 
   const marqueeStores = cms.stores.filter((s) => s.showInMarquee);
-  // Build symmetric equal halves wide enough to cover up to 8K displays seamlessly
+  // Build symmetric equal halves wide enough to cover up to 8K/32:9 displays seamlessly
   // without loop jumps (`translate3d(-50%)` shifts by exactly one complete half).
-  const repeatsPerHalf = marqueeStores.length > 0 ? Math.max(4, Math.ceil(36 / marqueeStores.length)) : 0;
+  const repeatsPerHalf = marqueeStores.length > 0 ? Math.max(6, Math.ceil(64 / marqueeStores.length)) : 0;
   const halfOne = Array.from({ length: repeatsPerHalf }, () => marqueeStores).flat();
-  const halfTwoSeed = [...marqueeStores].reverse();
-  const halfTwo = Array.from({ length: repeatsPerHalf }, () => halfTwoSeed).flat();
-  const storeRowOne = [...halfOne, ...halfOne];
-  const storeRowTwo = [...halfTwo, ...halfTwo];
+  const storeRowSingle = [...halfOne, ...halfOne];
 
   const publishedPlans = (cms.plans || []).filter((p) => p.published);
   const publishedFaqs = (cms.faqs || []).filter((f) => f.published);
@@ -256,12 +253,12 @@ export default async function HomePage({
         {/* 3. HOW IT WORKS */}
         <HowItWorksSection />
 
-        {/* 4. DIGITAL MUSIC STORE DUAL OPPOSITE-DIRECTION MARQUEE */}
+        {/* 4. DIGITAL MUSIC STORE SINGLE LEFT-TO-RIGHT MARQUEE */}
         {(!storesSec || storesSec.enabled !== false) && (
           <section
             aria-label="Digital Music Store Distribution Partners"
             data-testid="home-stores-marquee"
-            className="py-14 overflow-hidden relative z-[3] border-y border-[#2A2A2E] text-center bg-[#0A0A0B]"
+            className="stores-marquee-zone py-14 overflow-hidden relative z-[3] border-y border-[#2A2A2E] text-center bg-[#0A0A0B]"
             style={{
               backgroundColor: storesSec?.bgColor || undefined,
               WebkitMaskImage:
@@ -270,40 +267,21 @@ export default async function HomePage({
                 "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
             }}
           >
-            <div className="space-y-6">
-              <div className="w-full overflow-hidden">
-                <div className="marquee-track" data-testid="stores-marquee-row-1">
-                  {storeRowOne.map((store, idx) => (
-                    <Image
-                      key={`r1-${store.id}-${idx}`}
-                      src={store.logoUrl}
-                      alt={store.altText || store.name}
-                      title={store.name}
-                      width={150}
-                      height={44}
-                      loading="lazy"
-                      unoptimized={store.logoUrl.endsWith(".svg")}
-                      className="h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain transition-all duration-300 brightness-0 invert opacity-55 hover:brightness-100 hover:invert-0 hover:opacity-100 hover:scale-110 shrink-0"
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="w-full overflow-hidden">
-                <div className="marquee-track-reverse" data-testid="stores-marquee-row-2">
-                  {storeRowTwo.map((store, idx) => (
-                    <Image
-                      key={`r2-${store.id}-${idx}`}
-                      src={store.logoUrl}
-                      alt={store.altText || store.name}
-                      title={store.name}
-                      width={150}
-                      height={44}
-                      loading="lazy"
-                      unoptimized={store.logoUrl.endsWith(".svg")}
-                      className="h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain transition-all duration-300 brightness-0 invert opacity-55 hover:brightness-100 hover:invert-0 hover:opacity-100 hover:scale-110 shrink-0"
-                    />
-                  ))}
-                </div>
+            <div className="w-full overflow-hidden">
+              <div className="marquee-track-single" data-testid="stores-marquee-row-1">
+                {storeRowSingle.map((store, idx) => (
+                  <Image
+                    key={`r1-${store.id}-${idx}`}
+                    src={store.logoUrl}
+                    alt={store.altText || store.name}
+                    title={store.name}
+                    width={150}
+                    height={44}
+                    loading="eager"
+                    unoptimized={store.logoUrl.endsWith(".svg")}
+                    className="store-logo-img h-[36px] sm:h-[44px] w-auto max-w-[160px] object-contain shrink-0"
+                  />
+                ))}
               </div>
             </div>
             <p className="text-[#A1A1AA] text-[13px] font-semibold mt-8 tracking-[2.5px] uppercase">

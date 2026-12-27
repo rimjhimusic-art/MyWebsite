@@ -63,7 +63,7 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
     : DEFAULT_HERO_CLIPS;
 
   const [activeIdx, setActiveIdx] = useState(0);
-  const [allowVideo, setAllowVideo] = useState(false);
+  const [allowVideo, setAllowVideo] = useState(true);
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lifecycle = useAnimationLifecycle();
@@ -76,16 +76,12 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const evaluate = () => {
-      const desktop = window.matchMedia("(min-width: 768px)").matches;
       const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
       const saveData = Boolean(conn?.saveData);
-      // Always allow desktop hero background video unless Save-Data is explicitly enabled
-      setAllowVideo(desktop && !saveData);
+      // Play hero background video on all resolutions unless Save-Data is explicitly enabled
+      setAllowVideo(!saveData);
     };
     evaluate();
-    const mqDesktop = window.matchMedia("(min-width: 768px)");
-    mqDesktop.addEventListener("change", evaluate);
-    return () => mqDesktop.removeEventListener("change", evaluate);
   }, []);
 
   useEffect(() => {
@@ -117,11 +113,23 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
 
   useEffect(() => {
     if (!allowVideo) return;
-    attemptPlay();
+    const vid = videoRef.current;
+    if (vid && activeClip) {
+      if (vid.getAttribute("src") !== activeClip.video) {
+        vid.src = activeClip.video;
+        vid.poster = activeClip.poster;
+        vid.load();
+      }
+      attemptPlay();
+    }
     const onRecover = () => attemptPlay();
     window.addEventListener("goldex:anim-recover", onRecover);
-    return () => window.removeEventListener("goldex:anim-recover", onRecover);
-  }, [allowVideo, activeIdx, attemptPlay]);
+    document.addEventListener("visibilitychange", onRecover);
+    return () => {
+      window.removeEventListener("goldex:anim-recover", onRecover);
+      document.removeEventListener("visibilitychange", onRecover);
+    };
+  }, [allowVideo, activeIdx, activeClip, attemptPlay]);
 
   return (
     <HeroParallaxWrap className="absolute inset-0 w-full h-full z-0 overflow-hidden bg-[#0A0A0B]">
@@ -135,7 +143,7 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
           fetchPriority={idx === 0 ? "high" : "low"}
           loading={idx === 0 ? "eager" : "lazy"}
           decoding="async"
-          className={`goldex-ken-burns absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${
+          className={`goldex-ken-burns absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ${
             idx === activeIdx ? "opacity-100" : "opacity-0"
           }`}
           style={{
@@ -144,11 +152,10 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
         />
       ))}
 
-      {/* Active muted inline video for desktop browsers (Chrome, Firefox, Edge, Safari) with graceful recovery */}
+      {/* Persistent muted inline video across all resolutions (1080p, 2K, 4K, 8K, Ultra-Wide, Mobile) */}
       {allowVideo && !videoFailed && activeClip && (
         <video
           ref={videoRef}
-          key={activeClip.video}
           src={activeClip.video}
           poster={activeClip.poster}
           autoPlay
@@ -156,10 +163,12 @@ export function HeroBackgroundVideo({ videoUrl }: { videoUrl?: string | null }) 
           loop
           playsInline
           preload="auto"
+          onLoadedMetadata={attemptPlay}
           onLoadedData={attemptPlay}
           onCanPlay={attemptPlay}
+          onStalled={attemptPlay}
           onError={() => setVideoFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover"
+          className="absolute inset-0 z-[1] w-full h-full object-cover object-center"
           style={{
             filter: "brightness(0.76) contrast(1.12) saturate(0.9)",
           }}
