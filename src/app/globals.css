@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  --font-outfit: 'Outfit', system-ui, sans-serif;
+  --font-orbitron: 'Orbitron', 'Outfit', system-ui, sans-serif;
+  --font-kaushan-script: 'Kaushan Script', 'Brush Script MT', cursive;
   --gold: #F5B70A;
   --gold-600: #D99A00;
   --bg: #0A0A0B;
