@@ -1534,6 +1534,8 @@ model DesktopLicense {
   creditsTotal         Int      @default(0)
   creditsUsed          Int      @default(0)
   creditsAvailable     Int      @default(0)
+  creditsPurchased     Int      @default(0)
+  creditsAdded         Int      @default(0)
   unlimitedCredits     Boolean  @default(false)
   status               String   @default("pending")
   licenseKey           String   @default("")
@@ -1541,6 +1543,8 @@ model DesktopLicense {
   issuedAt             DateTime @default(now())
   activatedAt          DateTime?
   expiresAt            DateTime?
+  lastVerifiedAt       DateTime?
+  lastCreditUsageAt    DateTime?
   redeemedAt           DateTime?
   redeemedByMachineId  String?
   createdAt            DateTime @default(now())
@@ -1598,6 +1602,118 @@ model DesktopAudit {
   clientId    String   @default("")
   licenseId   String   @default("")
   machineId   String   @default("")
+  detailsJson String   @default("{}")
+  at          DateTime @default(now())
+
+  @@index([at])
+  @@index([clientId, at])
+}
+
+// ---------------------------------------------------------------------------
+// Splice by Shabdo — Chrome Extension Licensing Backend (Isolated Store)
+// ---------------------------------------------------------------------------
+
+model ExtensionLicense {
+  id                  String    @id @default(cuid())
+  licenseId           String    @unique
+  clientId            String    @unique
+  appId               String    @default("xobdo-splice-extension")
+  customerName        String
+  customerEmail       String    @default("")
+  contactNumber       String    @default("")
+  deviceId            String    @default("")
+  activeDevicesJson   String    @default("[]")
+  deviceHistoryJson   String    @default("[]")
+  featuresJson        String    @default("[\"mp3\"]")
+  subscriptionLabel   String    @default("MP3")
+  durationType        String    @default("one_month")
+  durationLabel       String    @default("1 Month")
+  lifetime            Boolean   @default(false)
+  creditsLifetime     Boolean   @default(false)
+  creditsPurchased    Int       @default(0)
+  creditsAdded        Int       @default(0)
+  creditsTotal        Int       @default(0)
+  creditsUsed         Int       @default(0)
+  creditsRemaining    Int       @default(0)
+  status              String    @default("pending")
+  licenseKey          String    @default("")
+  notes               String    @default("")
+  issuedAt            DateTime  @default(now())
+  activatedAt         DateTime?
+  expiresAt           DateTime?
+  lastVerifiedAt      DateTime?
+  lastCreditUsageAt   DateTime?
+  redeemedAt          DateTime?
+  redeemedByDeviceId  String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([deviceId])
+  @@index([status])
+  @@index([customerEmail])
+}
+
+model ExtensionRefill {
+  id              String   @id @default(cuid())
+  refillId        String   @unique
+  clientId        String
+  licenseId       String
+  purpose         String   @default("Credit Refill")
+  creditsAdded    Int      @default(0)
+  paymentRef      String   @default("")
+  note            String   @default("")
+  newFeaturesJson String?
+  newDurationType String?
+  appliedAt       DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  @@index([clientId, createdAt])
+}
+
+model ExtensionUpdate {
+  id                 String    @id @default(cuid())
+  updateId           String    @unique
+  clientId           String
+  licenseId          String
+  deviceId           String    @default("")
+  purpose            String    @default("Authorized License Update")
+  creditsAdd         Int       @default(0)
+  featuresJson       String?
+  durationType       String?
+  durationLabel      String?
+  lifetime           Boolean?
+  updateKey          String    @default("")
+  payloadJson        String    @default("{}")
+  redeemedAt         DateTime?
+  redeemedByDeviceId String?
+  createdAt          DateTime  @default(now())
+
+  @@index([clientId, createdAt])
+}
+
+model ExtensionCreditTxn {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  clientId       String
+  licenseId      String
+  deviceId       String   @default("")
+  action         String
+  amount         Int      @default(0)
+  balanceAfter   Int      @default(0)
+  sampleId       String   @default("")
+  format         String   @default("")
+  note           String   @default("")
+  at             DateTime @default(now())
+
+  @@index([clientId, at])
+}
+
+model ExtensionAudit {
+  id          String   @id @default(cuid())
+  event       String
+  clientId    String   @default("")
+  licenseId   String   @default("")
+  deviceId    String   @default("")
   detailsJson String   @default("{}")
   at          DateTime @default(now())
 

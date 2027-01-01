@@ -90,6 +90,15 @@ function verifySignedKey(rawKey: string): {
   normalizedKey: string;
 } {
   const cleaned = String(rawKey || "").replace(/[\s\r\n]+/g, "");
+  if (
+    cleaned.startsWith("SPLICE-") ||
+    cleaned.startsWith("SPLICE-REFILL-") ||
+    cleaned.startsWith("SPLICE-UPDATE-")
+  ) {
+    throw new Error(
+      "This is a Splice Chrome Extension license key and cannot activate Splice Desktop."
+    );
+  }
   let prefix = "";
   let kind: "license" | "upgrade";
   if (cleaned.startsWith(DESKTOP_UPGRADE_PREFIX)) {
@@ -167,6 +176,8 @@ export function serializeLicense(rec: {
   creditsTotal: number;
   creditsUsed: number;
   creditsAvailable: number;
+  creditsPurchased?: number;
+  creditsAdded?: number;
   unlimitedCredits: boolean;
   status: string;
   licenseKey: string;
@@ -174,6 +185,8 @@ export function serializeLicense(rec: {
   issuedAt: Date;
   activatedAt: Date | null;
   expiresAt: Date | null;
+  lastVerifiedAt?: Date | null;
+  lastCreditUsageAt?: Date | null;
   redeemedAt: Date | null;
   redeemedByMachineId: string | null;
 }) {
@@ -182,10 +195,14 @@ export function serializeLicense(rec: {
   try { activeMachines = JSON.parse(rec.activeMachinesJson || "[]"); } catch {}
   try { machineHistory = JSON.parse(rec.machineHistoryJson || "[]"); } catch {}
 
+  const creditsPurchased = rec.creditsPurchased ?? (rec.unlimitedCredits ? 0 : rec.creditsTotal);
+  const creditsAdded = rec.creditsAdded ?? 0;
+
   return {
     id: rec.id,
     licenseId: rec.licenseId,
     clientId: rec.clientId,
+    productName: "Splice Desktop",
     customerName: rec.customerName,
     customerEmail: rec.customerEmail,
     contactNumber: rec.contactNumber,
@@ -200,6 +217,8 @@ export function serializeLicense(rec: {
     creditsTotal: rec.creditsTotal,
     creditsUsed: rec.creditsUsed,
     creditsAvailable: rec.creditsAvailable,
+    creditsPurchased,
+    creditsAdded,
     unlimitedCredits: rec.unlimitedCredits,
     status: rec.status,
     effectiveStatus: computeEffectiveStatus(rec),
@@ -208,6 +227,8 @@ export function serializeLicense(rec: {
     issuedAt: rec.issuedAt.toISOString(),
     activatedAt: rec.activatedAt ? rec.activatedAt.toISOString() : null,
     expiresAt: rec.expiresAt ? rec.expiresAt.toISOString() : null,
+    lastVerifiedAt: rec.lastVerifiedAt ? rec.lastVerifiedAt.toISOString() : null,
+    lastCreditUsageAt: rec.lastCreditUsageAt ? rec.lastCreditUsageAt.toISOString() : null,
     redeemedAt: rec.redeemedAt ? rec.redeemedAt.toISOString() : null,
     redeemedByMachineId: rec.redeemedByMachineId,
   };
@@ -276,6 +297,10 @@ const DESKTOP_TABLES_SQL = [
     "deducted" BOOLEAN NOT NULL DEFAULT false,
     "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
+  `ALTER TABLE "DesktopLicense" ADD COLUMN IF NOT EXISTS "creditsPurchased" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE "DesktopLicense" ADD COLUMN IF NOT EXISTS "creditsAdded" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE "DesktopLicense" ADD COLUMN IF NOT EXISTS "lastVerifiedAt" TIMESTAMP(3)`,
+  `ALTER TABLE "DesktopLicense" ADD COLUMN IF NOT EXISTS "lastCreditUsageAt" TIMESTAMP(3)`,
   `CREATE TABLE IF NOT EXISTS "DesktopAudit" (
     "id" TEXT PRIMARY KEY,
     "event" TEXT NOT NULL,
@@ -435,6 +460,8 @@ export async function generateDesktopLicense(body: Record<string, unknown>) {
       creditsTotal: creditsNum,
       creditsUsed: 0,
       creditsAvailable: creditsNum,
+      creditsPurchased: unlimitedCredits ? 0 : creditsNum,
+      creditsAdded: 0,
       unlimitedCredits,
       status: "pending",
       licenseKey,
@@ -542,6 +569,8 @@ export async function pushDesktopLicense(body: Record<string, unknown>) {
       creditsTotal: creditsNum,
       creditsUsed: 0,
       creditsAvailable: creditsNum,
+      creditsPurchased: unlimitedCredits ? 0 : creditsNum,
+      creditsAdded: 0,
       unlimitedCredits,
       status: "active",
       notes,
@@ -876,7 +905,12 @@ export async function refillDesktopCredits(body: Record<string, unknown>) {
   const [updated] = await prisma.$transaction([
     prisma.desktopLicense.update({
       where: { id: lic.id },
-      data: { unlimitedCredits: false, creditsTotal, creditsAvailable },
+      data: {
+        unlimitedCredits: false,
+        creditsTotal,
+        creditsAvailable,
+        creditsAdded: (lic.creditsAdded || 0) + amount,
+      },
     }),
     prisma.desktopRefill.create({
       data: { clientId: lic.clientId, licenseId: lic.licenseId, creditsAdded: amount, paymentRef, note },
@@ -937,15 +971,20 @@ export async function syncDesktopStatus(params: {
 
   if (!lic) return { found: false };
 
+  const updated = await prisma.desktopLicense.update({
+    where: { id: lic.id },
+    data: { lastVerifiedAt: new Date() },
+  });
+
   let activeMachines: string[] = [];
-  try { activeMachines = JSON.parse(lic.activeMachinesJson || "[]"); } catch {}
+  try { activeMachines = JSON.parse(updated.activeMachinesJson || "[]"); } catch {}
   const machineAuthorized =
     !machineId || activeMachines.length === 0 || activeMachines.includes(machineId);
 
   return {
     found: true,
     machineAuthorized,
-    record: serializeLicense(lic),
+    record: serializeLicense(updated),
   };
 }
 
@@ -1008,10 +1047,11 @@ export async function consumeDesktopCredit(params: {
   const creditsUsed = lic.creditsUsed + 1;
   const creditsAvailable = Math.max(0, lic.creditsTotal - creditsUsed);
 
+  const now = new Date();
   const [updated] = await prisma.$transaction([
     prisma.desktopLicense.update({
       where: { id: lic.id },
-      data: { creditsUsed, creditsAvailable },
+      data: { creditsUsed, creditsAvailable, lastCreditUsageAt: now, lastVerifiedAt: now },
     }),
     prisma.desktopCreditTxn.create({
       data: {
@@ -1022,6 +1062,7 @@ export async function consumeDesktopCredit(params: {
         action: params.action || "download",
         sampleUuid: params.sampleUuid || "",
         deducted: true,
+        at: now,
       },
     }),
   ]);
@@ -1036,4 +1077,53 @@ export async function consumeDesktopCredit(params: {
   });
 
   return { found: true, deducted: true, record: serializeLicense(updated) };
+}
+
+export async function getDesktopCustomerHistory(clientId: string) {
+  await ensureDesktopTables();
+  const lic = await prisma.desktopLicense.findUnique({ where: { clientId } });
+  if (!lic) return null;
+
+  const [refills, upgrades, creditTxns, audits] = await Promise.all([
+    prisma.desktopRefill.findMany({
+      where: { clientId },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.desktopUpgrade.findMany({
+      where: { clientId },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.desktopCreditTxn.findMany({
+      where: { clientId },
+      orderBy: { at: "desc" },
+      take: 200,
+    }),
+    prisma.desktopAudit.findMany({
+      where: { clientId },
+      orderBy: { at: "desc" },
+      take: 200,
+    }),
+  ]);
+
+  return {
+    product: "Splice Desktop",
+    appId: DESKTOP_APP_ID,
+    customer: serializeLicense(lic),
+    refills: refills.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+    upgrades: upgrades.map((u) => ({
+      ...u,
+      redeemedAt: u.redeemedAt ? u.redeemedAt.toISOString() : null,
+      createdAt: u.createdAt.toISOString(),
+    })),
+    creditTxns: creditTxns.map((t) => ({ ...t, at: t.at.toISOString() })),
+    audits: audits.map((a) => ({
+      id: a.id,
+      event: a.event,
+      clientId: a.clientId,
+      licenseId: a.licenseId,
+      machineId: a.machineId,
+      at: a.at.toISOString(),
+      details: (() => { try { return JSON.parse(a.detailsJson); } catch { return {}; } })(),
+    })),
+  };
 }
