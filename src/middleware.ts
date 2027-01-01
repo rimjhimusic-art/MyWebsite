@@ -23,9 +23,20 @@ export async function middleware(request: NextRequest) {
 
   const isAdminPublicRoute =
     pathname === "/admin/login" || pathname === "/admin/setup";
+  const decodedPath = (() => {
+    try {
+      return decodeURIComponent(pathname);
+    } catch {
+      return pathname;
+    }
+  })();
+  const isApplicationApi =
+    decodedPath === "/application API" || decodedPath.startsWith("/application API/");
   const needsAuth =
     !isAdminPublicRoute &&
-    (pathname.startsWith("/dashboard") || pathname.startsWith("/admin"));
+    (pathname.startsWith("/dashboard") ||
+      pathname.startsWith("/admin") ||
+      isApplicationApi);
 
   if (!needsAuth) {
     return NextResponse.next({ request: { headers: requestHeaders } });
@@ -54,5 +65,12 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/admin/:path*"],
+  matcher: [
+    "/dashboard/:path*",
+    "/admin/:path*",
+    "/application%20API",
+    "/application%20API/:path*",
+    "/application API",
+    "/application API/:path*",
+  ],
 };
