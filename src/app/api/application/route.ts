@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSigningKeysStatus } from "@/lib/desktopLicensing";
+import { ensureDesktopTables, getSigningKeysStatus } from "@/lib/desktopLicensing";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +8,7 @@ export async function GET() {
   let dbOk = false;
   let licenseCount = 0;
   try {
+    await ensureDesktopTables();
     licenseCount = await prisma.desktopLicense.count();
     dbOk = true;
   } catch {

@@ -213,7 +213,105 @@ export function serializeLicense(rec: {
   };
 }
 
+const DESKTOP_TABLES_SQL = [
+  `CREATE TABLE IF NOT EXISTS "DesktopLicense" (
+    "id" TEXT PRIMARY KEY,
+    "licenseId" TEXT NOT NULL UNIQUE,
+    "clientId" TEXT NOT NULL UNIQUE,
+    "customerName" TEXT NOT NULL,
+    "customerEmail" TEXT NOT NULL DEFAULT '',
+    "contactNumber" TEXT NOT NULL DEFAULT '',
+    "machineId" TEXT NOT NULL DEFAULT '',
+    "activeMachinesJson" TEXT NOT NULL DEFAULT '[]',
+    "machineHistoryJson" TEXT NOT NULL DEFAULT '[]',
+    "audioFormat" TEXT NOT NULL DEFAULT 'mp3',
+    "entirePackDownload" BOOLEAN NOT NULL DEFAULT false,
+    "durationType" TEXT NOT NULL DEFAULT 'one_month',
+    "durationLabel" TEXT NOT NULL DEFAULT '1 Month',
+    "lifetime" BOOLEAN NOT NULL DEFAULT false,
+    "creditsTotal" INTEGER NOT NULL DEFAULT 0,
+    "creditsUsed" INTEGER NOT NULL DEFAULT 0,
+    "creditsAvailable" INTEGER NOT NULL DEFAULT 0,
+    "unlimitedCredits" BOOLEAN NOT NULL DEFAULT false,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "licenseKey" TEXT NOT NULL DEFAULT '',
+    "notes" TEXT NOT NULL DEFAULT '',
+    "issuedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "activatedAt" TIMESTAMP(3),
+    "expiresAt" TIMESTAMP(3),
+    "redeemedAt" TIMESTAMP(3),
+    "redeemedByMachineId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "DesktopRefill" (
+    "id" TEXT PRIMARY KEY,
+    "clientId" TEXT NOT NULL,
+    "licenseId" TEXT NOT NULL,
+    "creditsAdded" INTEGER NOT NULL,
+    "paymentRef" TEXT NOT NULL DEFAULT '',
+    "note" TEXT NOT NULL DEFAULT '',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "DesktopUpgrade" (
+    "id" TEXT PRIMARY KEY,
+    "upgradeId" TEXT NOT NULL UNIQUE,
+    "clientId" TEXT NOT NULL,
+    "licenseId" TEXT NOT NULL,
+    "machineId" TEXT NOT NULL DEFAULT '',
+    "upgradeKey" TEXT NOT NULL DEFAULT '',
+    "payloadJson" TEXT NOT NULL DEFAULT '{}',
+    "redeemedAt" TIMESTAMP(3),
+    "redeemedByMachineId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "DesktopCreditTxn" (
+    "id" TEXT PRIMARY KEY,
+    "idempotencyKey" TEXT NOT NULL UNIQUE,
+    "clientId" TEXT NOT NULL,
+    "licenseId" TEXT NOT NULL,
+    "machineId" TEXT NOT NULL DEFAULT '',
+    "action" TEXT NOT NULL,
+    "sampleUuid" TEXT NOT NULL DEFAULT '',
+    "deducted" BOOLEAN NOT NULL DEFAULT false,
+    "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS "DesktopAudit" (
+    "id" TEXT PRIMARY KEY,
+    "event" TEXT NOT NULL,
+    "clientId" TEXT NOT NULL DEFAULT '',
+    "licenseId" TEXT NOT NULL DEFAULT '',
+    "machineId" TEXT NOT NULL DEFAULT '',
+    "detailsJson" TEXT NOT NULL DEFAULT '{}',
+    "at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+];
+
+let tablesReadyPromise: Promise<void> | null = null;
+
+/**
+ * Safely creates the 5 isolated Desktop* tables in PostgreSQL if they do not exist yet,
+ * without touching or modifying any existing Goldex Media Network tables.
+ */
+export async function ensureDesktopTables(): Promise<void> {
+  if (!/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "")) {
+    return;
+  }
+  if (!tablesReadyPromise) {
+    tablesReadyPromise = (async () => {
+      for (const sql of DESKTOP_TABLES_SQL) {
+        await prisma.$executeRawUnsafe(sql);
+      }
+    })().catch((err) => {
+      tablesReadyPromise = null;
+      throw err;
+    });
+  }
+  await tablesReadyPromise;
+}
+
 export async function generateUniqueClientId(): Promise<string> {
+  await ensureDesktopTables();
   for (let i = 0; i < 30; i++) {
     const code = crypto.randomBytes(4).toString("hex").toUpperCase();
     const id = `XOBDO-SPL-${code}`;
@@ -245,6 +343,7 @@ export async function appendAudit(
 }
 
 export async function readDesktopState() {
+  await ensureDesktopTables();
   const [licenses, refills, upgrades, audits] = await Promise.all([
     prisma.desktopLicense.findMany({ orderBy: { issuedAt: "desc" } }),
     prisma.desktopRefill.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
@@ -275,6 +374,7 @@ export async function readDesktopState() {
 }
 
 export async function generateDesktopLicense(body: Record<string, unknown>) {
+  await ensureDesktopTables();
   const customerName = String(body.customerName || "").trim();
   const customerEmail = String(body.customerEmail || "").trim();
   const contactNumber = String(body.contactNumber || "").trim();
@@ -359,6 +459,7 @@ export async function generateDesktopLicense(body: Record<string, unknown>) {
 }
 
 export async function pushDesktopLicense(body: Record<string, unknown>) {
+  await ensureDesktopTables();
   const customerName = String(body.customerName || "").trim();
   const customerEmail = String(body.customerEmail || "").trim();
   const contactNumber = String(body.contactNumber || "").trim();
@@ -466,6 +567,7 @@ export async function pushDesktopLicense(body: Record<string, unknown>) {
 }
 
 export async function activateDesktopLicense(licenseKey: string, machineId: string) {
+  await ensureDesktopTables();
   const mId = String(machineId || "").trim();
   if (!mId) throw new Error("Machine ID is required.");
 
@@ -823,6 +925,7 @@ export async function syncDesktopStatus(params: {
   licenseId?: string;
   machineId?: string;
 }) {
+  await ensureDesktopTables();
   const clientId = String(params.clientId || "").trim();
   const licenseId = String(params.licenseId || "").trim();
   const machineId = String(params.machineId || "").trim();
@@ -854,6 +957,7 @@ export async function consumeDesktopCredit(params: {
   sampleUuid?: string;
   idempotencyKey: string;
 }) {
+  await ensureDesktopTables();
   const idempotencyKey = String(params.idempotencyKey || "").trim();
   if (!idempotencyKey) throw new Error("Missing idempotencyKey.");
 
