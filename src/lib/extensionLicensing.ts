@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
 
 export const EXT_APP_ID = "xobdo-splice-extension";
-export const EXT_PRODUCT_NAME = "Splice by Shabdo — Splice Chrome Extension";
+export const EXT_PRODUCT_NAME = "Splice Chrome Extension";
 export const EXT_LICENSE_PREFIX = "SPLICE-";
 export const EXT_REFILL_PREFIX = "SPLICE-REFILL-";
 export const EXT_UPDATE_PREFIX = "SPLICE-UPDATE-";
@@ -11,7 +11,7 @@ export const EXT_LICENSE_VERSION = 2;
 // Embedded Ed25519 PUBLIC verification key ONLY (matches dist/splice-license.js).
 // Private signing key is NEVER stored in code — set XOBDO_EXTENSION_PRIVATE_KEY in Vercel env vars.
 const EXT_EMBEDDED_PUBLIC_KEY_RAW_B64U =
-  "J-qhpPRp00droLRioVX9e70w3aztlpY3muqkODmo3Dc";
+  "K7MEoBmG6YoXEkgox1jnIzcDrfe_Komy4RkbJb7kiwY";
 
 export const EXT_DURATIONS: Record<
   string,

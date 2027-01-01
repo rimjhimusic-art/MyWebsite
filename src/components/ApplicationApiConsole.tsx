@@ -687,7 +687,7 @@ export function ApplicationApiConsole({ userRole }: { userRole: string }) {
   const productDisplayName =
     selectedApp === "desktop"
       ? "Splice Desktop"
-      : "Splice by Shabdo — Splice Chrome Extension";
+      : "Splice Chrome Extension";
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -727,7 +727,7 @@ export function ApplicationApiConsole({ userRole }: { userRole: string }) {
                   Splice Desktop
                 </option>
                 <option value="extension" className="bg-[#111] text-white">
-                  Splice by Shabdo — Splice Chrome Extension
+                  Splice Chrome Extension
                 </option>
               </select>
               <ChevronDown className="w-4 h-4 text-[#c19f62] pointer-events-none -ml-5" />
