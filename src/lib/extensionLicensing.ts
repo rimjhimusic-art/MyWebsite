@@ -1329,7 +1329,7 @@ export async function pushExtensionUpgrade(body: Record<string, unknown>) {
 
   let creditsTotal = lic.creditsTotal;
   let creditsAdded = lic.creditsAdded;
-  let creditsUsed = lic.creditsUsed;
+  const creditsUsed = lic.creditsUsed;
   let creditsRemaining = lic.creditsRemaining;
 
   if (creditsLifetime) {
