@@ -56,7 +56,7 @@ const ADMIN_DEFAULT_NAV: NavItem[] = [
   { href: "/admin/updates", label: "New Updates Management", icon: Sparkles },
   { href: "/admin/contact-settings", label: "Contact & Social Settings", icon: Mail },
   { href: "/admin/settings", label: "Integrations & Audit Logs", icon: Settings },
-  { href: "/application API", label: "Application API", icon: ShieldCheck },
+  { href: "/applicationAPI", label: "Application API", icon: ShieldCheck },
 ];
 
 const CREATOR_NAV: NavItem[] = [
@@ -79,7 +79,6 @@ const CREATOR_NAV: NavItem[] = [
   { href: "/dashboard/rights", label: "Rights Management", icon: ShieldCheck },
   { href: "/dashboard/settings", label: "Profile Settings", icon: Settings },
   { href: "/dashboard/support", label: "Support Tickets", icon: LifeBuoy },
-  { href: "/application API", label: "Application API", icon: ShieldCheck },
 ];
 
 export interface ShellUser {

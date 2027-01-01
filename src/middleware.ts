@@ -23,15 +23,8 @@ export async function middleware(request: NextRequest) {
 
   const isAdminPublicRoute =
     pathname === "/admin/login" || pathname === "/admin/setup";
-  const decodedPath = (() => {
-    try {
-      return decodeURIComponent(pathname);
-    } catch {
-      return pathname;
-    }
-  })();
   const isApplicationApi =
-    decodedPath === "/application API" || decodedPath.startsWith("/application API/");
+    pathname === "/applicationAPI" || pathname.startsWith("/applicationAPI/");
   const needsAuth =
     !isAdminPublicRoute &&
     (pathname.startsWith("/dashboard") ||
@@ -42,7 +35,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  const loginTarget = pathname.startsWith("/admin") ? "/admin/login" : "/login";
+  const loginTarget =
+    pathname.startsWith("/admin") || isApplicationApi ? "/admin/login" : "/login";
   const token = request.cookies.get("onetab_session")?.value;
   if (!token) {
     const loginUrl = new URL(loginTarget, request.url);
@@ -65,12 +59,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/dashboard/:path*",
-    "/admin/:path*",
-    "/application%20API",
-    "/application%20API/:path*",
-    "/application API",
-    "/application API/:path*",
-  ],
+  matcher: ["/dashboard/:path*", "/admin/:path*", "/applicationAPI/:path*", "/applicationAPI"],
 };

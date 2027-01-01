@@ -1509,3 +1509,96 @@ model ChatWebhookLog {
 
   @@index([provider, createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// XOBDO / Splice Desktop App Licensing Backend (Persistent Production Store)
+// ---------------------------------------------------------------------------
+
+model DesktopLicense {
+  id                   String   @id @default(cuid())
+  licenseId            String   @unique
+  clientId             String   @unique
+  customerName         String
+  customerEmail        String   @default("")
+  contactNumber        String   @default("")
+  machineId            String   @default("")
+  activeMachinesJson   String   @default("[]")
+  machineHistoryJson   String   @default("[]")
+  audioFormat          String   @default("mp3")
+  entirePackDownload   Boolean  @default(false)
+  durationType         String   @default("one_month")
+  durationLabel        String   @default("1 Month")
+  lifetime             Boolean  @default(false)
+  creditsTotal         Int      @default(0)
+  creditsUsed          Int      @default(0)
+  creditsAvailable     Int      @default(0)
+  unlimitedCredits     Boolean  @default(false)
+  status               String   @default("pending")
+  licenseKey           String   @default("")
+  notes                String   @default("")
+  issuedAt             DateTime @default(now())
+  activatedAt          DateTime?
+  expiresAt            DateTime?
+  redeemedAt           DateTime?
+  redeemedByMachineId  String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([machineId])
+  @@index([status])
+  @@index([customerEmail])
+}
+
+model DesktopRefill {
+  id           String   @id @default(cuid())
+  clientId     String
+  licenseId    String
+  creditsAdded Int
+  paymentRef   String   @default("")
+  note         String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([clientId, createdAt])
+}
+
+model DesktopUpgrade {
+  id                  String    @id @default(cuid())
+  upgradeId           String    @unique
+  clientId            String
+  licenseId           String
+  machineId           String    @default("")
+  upgradeKey          String    @default("")
+  payloadJson         String    @default("{}")
+  redeemedAt          DateTime?
+  redeemedByMachineId String?
+  createdAt           DateTime  @default(now())
+
+  @@index([clientId, createdAt])
+}
+
+model DesktopCreditTxn {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  clientId       String
+  licenseId      String
+  machineId      String   @default("")
+  action         String
+  sampleUuid     String   @default("")
+  deducted       Boolean  @default(false)
+  at             DateTime @default(now())
+
+  @@index([clientId, at])
+}
+
+model DesktopAudit {
+  id          String   @id @default(cuid())
+  event       String
+  clientId    String   @default("")
+  licenseId   String   @default("")
+  machineId   String   @default("")
+  detailsJson String   @default("{}")
+  at          DateTime @default(now())
+
+  @@index([at])
+  @@index([clientId, at])
+}

@@ -1,0 +1,57 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { isAdminRole } from "@/lib/permissions";
+import { prisma } from "@/lib/db";
+import { appendAudit, serializeLicense } from "@/lib/desktopLicensing";
+
+export const dynamic = "force-dynamic";
+
+export async function PUT(
+  req: NextRequest,
+  context: { params: Promise<{ clientId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  if (!isAdminRole(user.role)) return NextResponse.json({ ok: false, error: "Admin role required" }, { status: 403 });
+
+  const { clientId } = await context.params;
+  const decodedId = decodeURIComponent(clientId);
+  try {
+    const body = await req.json();
+    const updated = await prisma.desktopLicense.update({
+      where: { clientId: decodedId },
+      data: {
+        customerName: body.customerName ? String(body.customerName).trim() : undefined,
+        customerEmail: body.customerEmail !== undefined ? String(body.customerEmail).trim() : undefined,
+        contactNumber: body.contactNumber !== undefined ? String(body.contactNumber).trim() : undefined,
+        notes: body.notes !== undefined ? String(body.notes).trim() : undefined,
+      },
+    });
+    await appendAudit("customer_updated", { clientId: decodedId, licenseId: updated.licenseId });
+    return NextResponse.json({ ok: true, record: serializeLicense(updated) });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Failed to update customer." },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ clientId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  if (!isAdminRole(user.role)) return NextResponse.json({ ok: false, error: "Admin role required" }, { status: 403 });
+
+  const { clientId } = await context.params;
+  const decodedId = decodeURIComponent(clientId);
+  try {
+    await prisma.desktopLicense.delete({ where: { clientId: decodedId } });
+    await appendAudit("license_deleted", { clientId: decodedId });
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch {
+    return NextResponse.json({ ok: false, error: "License not found." }, { status: 404 });
+  }
+}

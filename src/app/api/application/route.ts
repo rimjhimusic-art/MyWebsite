@@ -1,20 +1,34 @@
 import { NextResponse } from "next/server";
-import { getConfiguredBackendUrl } from "@/lib/licenseBackend";
+import { getSigningKeysStatus } from "@/lib/desktopLicensing";
+import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const backend = getConfiguredBackendUrl();
+  let dbOk = false;
+  let licenseCount = 0;
+  try {
+    licenseCount = await prisma.desktopLicense.count();
+    dbOk = true;
+  } catch {
+    dbOk = false;
+  }
+  const keys = getSigningKeysStatus();
   return NextResponse.json({
-    ok: true,
+    ok: dbOk,
     application: "Goldex Media Network",
-    service: "Application API",
-    version: "1.0.0",
-    route: "/application API",
-    endpoint: "/api/application",
-    proxyEndpoint: "/api/application/proxy/",
-    backendConfigured: backend.configured,
-    status: backend.configured ? "operational" : "awaiting_backend_url",
+    service: "Application API (XOBDO License Admin Backend)",
+    version: "2.0.0",
+    route: "/applicationAPI",
+    endpoints: {
+      activate: "/api/desktop/activate",
+      status: "/api/desktop/status",
+      consumeCredit: "/api/desktop/consume-credit",
+    },
+    database: dbOk ? "connected" : "error",
+    signingKeysConfigured: keys.configured,
+    licenseCount,
+    status: dbOk && keys.configured ? "operational" : dbOk ? "awaiting_signing_keys" : "error",
     timestamp: new Date().toISOString(),
   });
 }
